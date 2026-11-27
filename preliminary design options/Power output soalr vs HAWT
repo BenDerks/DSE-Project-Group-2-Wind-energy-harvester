@@ -52,7 +52,7 @@ solar_volume = Calculate_packed_volume(Design)["harvester_volume"] + Solar_volum
 
 performance = []
 performance_with_solar = []
-
+speeds = []
 for i in wind_speed:
     Result = calculate_turbine_power(
         Design,
@@ -63,16 +63,29 @@ for i in wind_speed:
     performance.append(wind_power)
     performance_with_solar.append(wind_power + Solar_power)
     
+    if wind_power >= 30:
+        speeds.append(i)
+        print(f"At {i}, the power is {Result['power_kW']:.2f} kW")
+        
+speeds = sorted(speeds)
+minimum_speed = np.min(speeds)        
+print(f"Minimum wind speed to achieve 30 kW: {minimum_speed:.2f} m/s")
+        
+
 performance = np.array(performance)    
 performance_with_solar = np.array(performance_with_solar)
-
-rotor_diameter = HAWT_SPACE["rotor_diameter"][0]
 
 Panels = Solar["panels"]
 print(f"Number of panels: {Panels}")
 print(f"Total volume incl solar and turbine: {solar_volume} m^3")
 print(f"Solar area: {Solar['solar_area']:.2f} m^2")
 print(f"Solar power: {Solar_power:.2f} kW")
+print(f"Fits in {Solar['fits_in_tennis_court']:.2f} tennis courts")
+
+
+average_power_wind = np.mean(performance)
+average_power_solar = np.mean(performance_with_solar)
+print(f"The average power for wind is {average_power_wind:.2f} kW, the average power with solar is {average_power_solar:.2f} kW, which is an increase of {average_power_solar - average_power_wind:.2f} kW")    
 
 
 # Count locations producing at least 30 kW  
@@ -87,6 +100,8 @@ percentage_with_solar = (locations_above_target_solar / number_of_locations) * 1
 print(f"Locations achieving at least 30 kW with solar: {percentage_with_solar:.2f}%")
 
 
+
+rotor_diameter = HAWT_SPACE["rotor_diameter"][0]
 '''Plot the frequency of how much power at the locations we can get with and without solar'''
 plt.figure("Wind only", figsize=(8, 5))
 plt.hist(performance, bins=120, edgecolor="black")
@@ -121,10 +136,13 @@ plt.title(f"Power output distribution for {rotor_diameter}m rotor diameter at {H
 plt.show()
 
 
+location_with_min_speed = 0
+for speed in wind_speed:
+    if speed >= minimum_speed:
+        location_with_min_speed += 1
 
-
-
-
+per_locations_speed = (location_with_min_speed / number_of_locations) * 100
+print(f"Percentage of locations with wind speed at or above minimum: {per_locations_speed:.2f}%")
 
 
 

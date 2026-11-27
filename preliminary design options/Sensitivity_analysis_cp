@@ -60,6 +60,7 @@ for Cp, power in performance.items():
     
 percentage_list = [procent[Cp] for Cp in Cp_values]
 
+
 plt.figure(figsize=(7, 4))
 plt.plot(list(procent.keys()), list(procent.values()), marker="o")
 plt.plot(Cp_values[-1], percentage_list[-1], marker="o", color="red", linestyle="none",
