@@ -39,7 +39,7 @@ Designs = generate_designs("HAWT", HAWT_SPACE)
 Design = Designs[0]
 Height = Design["hub_height"]
 
-Cp_values = [0.3, 0.35, 0.4, 0.45, 0.5, 0.58]
+Cp_values = [0.3, 0.35, 0.4, 0.45, 0.5, 0.593]
 
 performance = {}
 
@@ -56,13 +56,17 @@ for Cp, power in performance.items():
     number_of_locations = len(power)
     locations_above_target = np.sum(power >= 30)
     procent[Cp] = (locations_above_target / number_of_locations) * 100
-    print(f"Percentage achieving 30 kW: {procent[Cp]:.2f}%")
-
+    print(f"Percentage achieving 30 kW at Cp = {Cp}: {procent[Cp]:.2f}%")
+    
+percentage_list = [procent[Cp] for Cp in Cp_values]
 
 plt.figure(figsize=(7, 4))
-plt.plot(list(procent[Cp].keys()), list(procent[Cp].values()), marker="o")
+plt.plot(list(procent.keys()), list(procent.values()), marker="o")
+plt.plot(Cp_values[-1], percentage_list[-1], marker="o", color="red", linestyle="none",
+         label=f"Cp = {Cp_values[-1]} (Betz limit, theoretical max)")
 plt.xlabel("Cp")
-plt.ylabel("Locations percantage")
+plt.ylabel("Locations reaching 30 kW (%)")
+plt.legend()
 plt.grid(True)
 plt.show()
 
