@@ -17,41 +17,44 @@ from inputs.wind_conditions import (
 from design_options.turbine_options import HAWT_SPACE
 from analysis.generate_designs import generate_designs
 from analysis.performance import calculate_design_power
+from analysis.performance import calculate_turbine_power
 from analysis.packed_volume import Calculate_packed_volume
 from analysis.battery import get_battery
 from analysis.solar import solar_sizing
 
 
 df = pd.read_csv("wind_results_2024.csv")
-
-# Get the mean wind speed at 40 metres
 mean_speed_40m = df["h40_mean_speed_m_s"]
+
+rho = isa_atmosphere(40)[0]
+wind_speed = mean_speed_40m
+target_power = 30
+
 Battery_option = "Li-ion (worst)"
 Battery = get_battery(Battery_option)
 Battery_volume = Battery["volume"]  # m^3
 
-
 evaluated_designs = []
-
 Designs = generate_designs("HAWT", HAWT_SPACE)
 Design = Designs[0]
 Height = Design["hub_height"]
 
-rho = isa_atmosphere(40)[0]
-wind_speed = Wind_scalar(40, mean_speed_40m)
-target_power = 30
+Turbine_volume = Calculate_packed_volume(Design)["harvester_volume"] + Battery_volume
+print(f"Total volume only turbine: {Turbine_volume} m^3")
+
 
 Solar_fraction = 0.3   
-Solar = solar_sizing(target_power, Solar_fraction)
+Solar = solar_sizing(30000, Solar_fraction)
 Solar_volume = Solar["solar_volume"]
-Solar_power = Solar["solar_average_W"] 
+Solar_power = Solar["solar_average_W"] / 1000  # Convert to kW
+
 solar_volume = Calculate_packed_volume(Design)["harvester_volume"] + Solar_volume + Battery_volume
 
 performance = []
 performance_with_solar = []
 
 for i in wind_speed:
-    Result = calculate_design_power(
+    Result = calculate_turbine_power(
         Design,
         rho,
         i
@@ -65,14 +68,18 @@ performance_with_solar = np.array(performance_with_solar)
 
 rotor_diameter = HAWT_SPACE["rotor_diameter"][0]
 
+Panels = Solar["panels"]
+print(f"Number of panels: {Panels}")
 print(f"Total volume incl solar and turbine: {solar_volume} m^3")
-print(f"Solar average power: {Solar_power:.2f} kW")
+print(f"Solar area: {Solar['solar_area']:.2f} m^2")
+print(f"Solar power: {Solar_power:.2f} kW")
+
 
 # Count locations producing at least 30 kW  
 number_of_locations = len(performance)
 locations_above_target = np.sum(performance >= target_power)
 percentage = (locations_above_target / number_of_locations) * 100
-print(f"Percentage achieving 30 kW: {percentage:.2f}%")
+print(f"Percentage achieving 30 kW without solar: {percentage:.2f}%")
 
 
 locations_above_target_solar = np.sum(performance_with_solar >= target_power)
@@ -112,6 +119,16 @@ plt.xlim(0, 90)
 plt.legend()
 plt.title(f"Power output distribution for {rotor_diameter}m rotor diameter at {Height}m hub height when you add solar")
 plt.show()
+
+
+
+
+
+
+
+
+
+
 
 
 

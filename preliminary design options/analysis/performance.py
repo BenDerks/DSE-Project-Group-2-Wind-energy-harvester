@@ -10,9 +10,10 @@ def calculate_design_power(design, rho, wind_speed):
     return result
 
 
-def calculate_turbine_power(design, rho, wind_speed):
+def calculate_turbine_power(design, rho, wind_speed, Cp=None):
     rotor_area = np.pi * design["rotor_diameter"] ** 2 / 4
-
-    power = turbine_power(rho, wind_speed, rotor_area, Cp_HAWT, Eta_turbine)
+    if Cp is None:
+        Cp = Cp_HAWT
+    power = turbine_power(rho, wind_speed, rotor_area, Cp, Eta_turbine)
 
     return {"power_W": power, "power_kW": power / 1000}
