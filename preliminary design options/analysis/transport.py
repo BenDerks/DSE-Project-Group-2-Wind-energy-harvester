@@ -5,14 +5,14 @@ import math
 
 # 1. Standard 20 ft shipping container
 
-Container_length = 5.900       # m
-Container_width = 2.352        # m
-Container_height = 2.395       # m
+Container_length = 12.9       # m
+Container_width = 2.44        # m
+Container_height = 2.59       # m
 
 Door_width = 2.340              # m
 Door_height = 2.292             # m
 
-Container_volume = 31.7         # m^3
+Container_volume = 67.7         # m^3
 Packing_efficiency = 0.80
 Usable_volume = Container_volume * Packing_efficiency   # m^3
 Max_payload = 28130             # kg

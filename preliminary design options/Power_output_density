@@ -1,0 +1,29 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from design_options.turbine_options import HAWT_SPACE
+from analysis.generate_designs import generate_designs
+
+
+df = pd.read_csv("wind_results_2024.csv")
+density_40m = df["h40_mean_power_density_w_m2"]
+
+Designs = generate_designs("HAWT", HAWT_SPACE)
+Design = Designs[0]
+Sweep_area = Design["rotor_diameter"] ** 2 * np.pi / 4
+power = []
+for i in density_40m:
+    Power = i * Sweep_area * 0.4
+    power.append(Power)
+   
+
+print(f"Average power output at 40 m: {np.mean(power):.2f} W")
+
+power = np.array(power) 
+number_of_locations = len(power)
+locations_above_target = np.sum(power >= 30000)
+percentage = (locations_above_target / number_of_locations) * 100
+print(f"Percentage achieving 30 kW: {percentage:.2f}%")
+
+
+

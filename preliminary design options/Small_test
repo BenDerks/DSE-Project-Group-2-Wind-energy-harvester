@@ -1,0 +1,56 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+from inputs.wind_conditions import (
+    wind_conditions,
+    Wind_scalar,
+    get_design_wind_height,
+    isa_atmosphere
+)
+
+from design_options.turbine_options import HAWT_SPACE
+from analysis.generate_designs import generate_designs
+from analysis.performance import calculate_design_power
+from analysis.performance import calculate_turbine_power
+from analysis.packed_volume import Calculate_packed_volume
+from analysis.battery import get_battery
+from analysis.solar import solar_sizing
+
+
+Designs = generate_designs("HAWT", HAWT_SPACE)
+Design = Designs[0]
+df = pd.read_csv("wind_results_2024.csv")
+
+# Common parameters
+Cp = 0.4
+rho = isa_atmosphere(40)[0]
+
+rotor_diameter = Design["rotor_diameter"]
+Sweep_area = np.pi * rotor_diameter**2 / 4
+
+# Method 1: Wind speed
+wind_speed = df["h40_mean_speed_m_s"].to_numpy()
+
+power_from_speed = (
+    0.5 * rho * Sweep_area * wind_speed**3 * Cp
+)
+
+# Method 2: Wind power density
+density = df["h40_mean_power_density_w_m2"].to_numpy()
+
+power_from_density = density * Sweep_area * Cp
+
+# Compare
+print(f"Average power from wind speed: "
+      f"{np.mean(power_from_speed)/1000:.2f} kW")
+
+print(f"Average power from power density: "
+      f"{np.mean(power_from_density)/1000:.2f} kW")
+
+# Locations above 30 kW
+print("Locations above 30 kW (wind speed):",
+      np.sum(power_from_speed >= 30000))
+
+print("Locations above 30 kW (power density):",
+      np.sum(power_from_density >= 30000))

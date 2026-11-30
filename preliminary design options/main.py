@@ -1,9 +1,11 @@
-
 # ==========================================
-# WIND ENERGY - PRELIMINARY DESIGN
+# WIND ENERGY - PRELIMINARY DESIGN (HAWT ONLY)
 # ==========================================
 
 import pandas as pd
+from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.utils import get_column_letter
+from openpyxl.formatting.rule import ColorScaleRule, CellIsRule
 
 from inputs.wind_conditions import (
     wind_conditions,
@@ -13,9 +15,6 @@ from inputs.wind_conditions import (
 )
 
 from design_options.turbine_options import HAWT_SPACE
-from design_options.rigid_kite_options import RIGID_KITE_SPACE
-from design_options.soft_kite_options import SOFT_KITE_SPACE
-from design_options.vertical_turbine_options import VAWT_SPACE
 
 from analysis.transport import Check_hawt_transport
 from analysis.generate_designs import generate_designs
@@ -45,26 +44,14 @@ Battery_volume = Battery["volume"]  # m^3
 # ==========================================
 
 hawt_designs = generate_designs("HAWT", HAWT_SPACE)
-rigid_kite_designs = generate_designs("Rigid Kite", RIGID_KITE_SPACE)
-soft_kite_designs = generate_designs("Soft Kite", SOFT_KITE_SPACE)
-vawt_designs = generate_designs("VAWT", VAWT_SPACE)
 
-all_designs = (
-    hawt_designs
-    + rigid_kite_designs
-    + soft_kite_designs
-    + vawt_designs
-)
+all_designs = hawt_designs
 
 print("\n==========================================")
 print("DESIGN GENERATION")
 print("==========================================")
 
 print("HAWT designs:", len(hawt_designs))
-print("Rigid Kite designs:", len(rigid_kite_designs))
-print("Soft Kite designs:", len(soft_kite_designs))
-print("VAWT designs:", len(vawt_designs))
-print("Total designs:", len(all_designs))
 
 
 # ==========================================
@@ -75,18 +62,6 @@ evaluated_designs = []
 
 for Design in all_designs:
 
-    Architecture = Design["architecture"]
-
-    # Determine design type
-    if Architecture in ["Rigid Kite", "Soft Kite"]:
-        Design_type = "Kite"
-
-    elif Architecture in ["HAWT", "VAWT"]:
-        Design_type = "Non-Kite"
-
-    else:
-        raise ValueError(f"Unknown architecture: {Architecture}")
-
     # Determine individual operating height
     Height = get_design_wind_height(Design)
 
@@ -95,7 +70,7 @@ for Design in all_designs:
 
     # Scale wind speed from 10 m to operating height
     wind_speed = Wind_scalar(Height, wind_speed_10m)
-    #wind_speed=
+
     # Calculate performance
     Result = calculate_design_power(
         Design,
@@ -107,7 +82,6 @@ for Design in all_designs:
     Evaluated_design = Design.copy()
     Evaluated_design.update(Result)
 
-    Evaluated_design["design_type"] = Design_type
     Evaluated_design["wind_height_m"] = Height
     Evaluated_design["wind_speed_ms"] = wind_speed
     Evaluated_design["air_density"] = rho
@@ -213,6 +187,7 @@ for Performance, Geometry in zip(
     combined_designs.append(Design)
 
 
+# ==========================================
 # POWER OUTPUT RESULTS
 # ==========================================
 
@@ -229,6 +204,7 @@ if power_col not in df.columns:
 print("\nSelected power column:", power_col)
 
 # Create readable results table
+# (kite-only columns - kite/wing area and L/D - removed for HAWT)
 power_table = pd.DataFrame({
 
     "Architecture": df["architecture"],
@@ -246,10 +222,6 @@ power_table = pd.DataFrame({
     "Harvester volume (m3)": df["harvester_volume"],
 
     "Rotor diameter (m)": df["rotor_diameter"],
-
-    "Kite area (m2)": df["wing_area"].combine_first(df["kite_area"]),
-
-    "L/D ratio (-)": df["lift_to_drag"],
 
     "Wind height (m)": df["wind_height_m"],
 
@@ -277,29 +249,16 @@ fitting_table = power_table[power_table["Fits container"]].sort_values(
     ascending=[False, True]
 )
 
-architecture_sheets = {
-    "HAWT": "HAWT",
-    "Soft Kites": "Soft Kite",
-    "Rigid Kites": "Rigid Kite",
+# Single HAWT sheet: fitting designs first, then non-fitting
+fitting = fitting_table
+not_fitting = power_table[~power_table["Fits container"]].sort_values(
+    ["Total volume incl. battery (m3)", "Power output (kW)"],
+    ascending=[True, False]
+)
+
+architecture_tables = {
+    "HAWT": pd.concat([fitting, not_fitting])
 }
-
-architecture_tables = {}
-
-for sheet_name, architecture in architecture_sheets.items():
-
-    table = power_table[power_table["Architecture"] == architecture]
-
-    fitting = table[table["Fits container"]].sort_values(
-        ["Power output (kW)", "Total volume incl. battery (m3)"],
-        ascending=[False, True]
-    )
-
-    not_fitting = table[~table["Fits container"]].sort_values(
-        ["Total volume incl. battery (m3)", "Power output (kW)"],
-        ascending=[True, False]
-    )
-
-    architecture_tables[sheet_name] = pd.concat([fitting, not_fitting])
 
 print("\n==========================================")
 print("CONTAINER VOLUME CHECK")
@@ -347,7 +306,7 @@ print(summary.to_string())
 # EXCEL EXPORT
 # ==========================================
 
-filename = "Power_Output_Comparison.xlsx"
+filename = "Power_Output_Comparison_HAWT.xlsx"
 
 with pd.ExcelWriter(
     filename,
@@ -391,9 +350,6 @@ with pd.ExcelWriter(
         ws.auto_filter.ref = ws.dimensions
 
         # Format header
-        from openpyxl.styles import Font, PatternFill, Alignment
-        from openpyxl.utils import get_column_letter
-
         for cell in ws[1]:
 
             cell.font = Font(
@@ -432,11 +388,6 @@ with pd.ExcelWriter(
 
             ws.cell(
                 row,
-                headers["Kite area (m2)"]
-            ).number_format = "0.00"
-
-            ws.cell(
-                row,
                 headers["Power output (kW)"]
             ).number_format = "0.00"
 
@@ -459,8 +410,6 @@ with pd.ExcelWriter(
                 ).number_format = "0.00"
 
         # Color coding
-        from openpyxl.formatting.rule import ColorScaleRule, CellIsRule
-
         last_row = ws.max_row
 
         volume_scale = ColorScaleRule(

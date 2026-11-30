@@ -1,0 +1,207 @@
+
+# ==========================================
+# WIND ENERGY - PRELIMINARY DESIGN
+# ==========================================
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+from inputs.wind_conditions import (
+    wind_conditions,
+    Wind_scalar,
+    get_design_wind_height,
+    isa_atmosphere
+)
+
+from design_options.turbine_options import HAWT_SPACE
+from analysis.generate_designs import generate_designs
+from analysis.performance import calculate_design_power
+from analysis.performance import calculate_turbine_power
+from analysis.packed_volume import Calculate_packed_volume
+from analysis.battery import get_battery
+from analysis.solar import solar_sizing
+
+
+df = pd.read_csv("wind_results_2024.csv")
+mean_speed_40m = df["h40_mean_speed_m_s"]
+
+rho = isa_atmosphere(40)[0]
+wind_speed = mean_speed_40m
+target_power = 30
+
+Battery_option = "Li-ion (worst)"
+Battery = get_battery(Battery_option)
+Battery_volume = Battery["volume"]  # m^3
+
+evaluated_designs = []
+Designs = generate_designs("HAWT", HAWT_SPACE)
+Design = Designs[0]
+Height = Design["hub_height"]
+
+Turbine_volume = Calculate_packed_volume(Design)["harvester_volume"] + Battery_volume
+print(f"Total volume only turbine: {Turbine_volume} m^3")
+
+
+Solar_fraction = 0.3   
+Solar = solar_sizing(30000, Solar_fraction)
+Solar_volume = Solar["solar_volume"]
+Solar_power = Solar["solar_average_W"] / 1000  # Convert to kW
+
+solar_volume = Calculate_packed_volume(Design)["harvester_volume"] + Solar_volume + Battery_volume
+
+performance = []
+performance_with_solar = []
+speeds = []
+for i in wind_speed:
+    Result = calculate_turbine_power(
+        Design,
+        rho,
+        i
+        )
+    wind_power = Result["power_kW"]
+    performance.append(wind_power)
+    performance_with_solar.append(wind_power + Solar_power)
+    
+    if wind_power >= 30:
+        speeds.append(i)
+        print(f"At {i}, the power is {Result['power_kW']:.2f} kW")
+        
+speeds = sorted(speeds)
+minimum_speed = np.min(speeds)        
+print(f"Minimum wind speed to achieve 30 kW: {minimum_speed:.2f} m/s")
+        
+
+performance = np.array(performance)    
+performance_with_solar = np.array(performance_with_solar)
+
+Panels = Solar["panels"]
+print(f"Number of panels: {Panels}")
+print(f"Total volume incl solar and turbine: {solar_volume} m^3")
+print(f"Solar area: {Solar['solar_area']:.2f} m^2")
+print(f"Solar power: {Solar_power:.2f} kW")
+print(f"Fits in {Solar['fits_in_tennis_court']:.2f} tennis courts")
+
+
+average_power_wind = np.mean(performance)
+average_power_solar = np.mean(performance_with_solar)
+print(f"The average power for wind is {average_power_wind:.2f} kW, the average power with solar is {average_power_solar:.2f} kW, which is an increase of {average_power_solar - average_power_wind:.2f} kW")    
+
+
+# Count locations producing at least 30 kW  
+number_of_locations = len(performance)
+locations_above_target = np.sum(performance >= target_power)
+percentage = (locations_above_target / number_of_locations) * 100
+print(f"Percentage achieving 30 kW without solar: {percentage:.2f}%")
+
+
+locations_above_target_solar = np.sum(performance_with_solar >= target_power)
+percentage_with_solar = (locations_above_target_solar / number_of_locations) * 100
+print(f"Locations achieving at least 30 kW with solar: {percentage_with_solar:.2f}%")
+
+
+
+rotor_diameter = HAWT_SPACE["rotor_diameter"][0]
+'''Plot the frequency of how much power at the locations we can get with and without solar'''
+plt.figure("Wind only", figsize=(8, 5))
+plt.hist(performance, bins=120, edgecolor="black")
+plt.axvline(
+    30,
+    color="red",
+    linestyle="--",
+    linewidth=2,
+    label="30 kW target"
+)
+plt.xlabel("Power (kW)")
+plt.ylabel("Frequency")
+plt.xlim(0, 90)
+plt.legend()
+plt.title(f"Power output distribution for {rotor_diameter}m rotor diameter at {Height}m hub height")
+plt.show()
+
+plt.figure("Wind with Solar", figsize=(8, 5))
+plt.hist(performance_with_solar, bins=120, edgecolor="black")
+plt.axvline(
+    30,
+    color="red",
+    linestyle="--",
+    linewidth=2,
+    label="30 kW target"
+)
+plt.xlabel("Power (kW)")
+plt.ylabel("Frequency")
+plt.xlim(0, 90)
+plt.legend()
+plt.title(f"Power output distribution for {rotor_diameter}m rotor diameter at {Height}m hub height when you add solar")
+plt.show()
+
+
+location_with_min_speed = 0
+for speed in wind_speed:
+    if speed >= minimum_speed:
+        location_with_min_speed += 1
+
+per_locations_speed = (location_with_min_speed / number_of_locations) * 100
+print(f"Percentage of locations with wind speed at or above minimum: {per_locations_speed:.2f}%")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+''''
+# Convert results to arrays
+wind_speed = np.array(wind_speed)
+performance = np.array(performance)
+# Sort by wind speed
+sorted_indices = np.argsort(wind_speed)
+wind_speed_sorted = wind_speed[sorted_indices]
+power_sorted = performance[sorted_indices]
+# Plot
+plt.figure(figsize=(10, 6))
+plt.scatter(wind_speed_sorted, power_sorted, alpha=0.5)
+plt.xlabel("Wind speed (m/s)")
+plt.ylabel("Power output (W)")
+plt.title("HAWT Power Output vs Wind Speed")
+plt.grid(True)
+
+# Wind speed range
+curve_wind_speeds = np.arange(0, 30.5, 0.5)
+# Calculate theoretical power
+curve_power = np.array([
+    calculate_design_power(Design, rho, speed)["power_kW"]
+    for speed in curve_wind_speeds
+])
+# Maximum theoretical power
+max_power = np.max(curve_power)
+max_power_wind_speed = curve_wind_speeds[np.argmax(curve_power)]
+# Candidate rated power
+rated_wind_speed = 12.0
+rated_index = np.argmin(np.abs(curve_wind_speeds - rated_wind_speed))
+rated_power = curve_power[rated_index]
+# Apply rated power limit
+power_curve_rated = np.minimum(curve_power, rated_power)
+# Plot
+plt.figure(figsize=(10, 6))
+plt.plot(curve_wind_speeds, power_curve_rated,
+         linewidth=2, label="Rated power curve")
+plt.axhline(rated_power, color="red", linestyle=":",
+            label=f"Rated power = {rated_power:.2f} kW")
+plt.xlabel("Wind speed (m/s)")
+plt.ylabel("Power output (kW)")
+plt.title("HAWT Theoretical and Rated Power Curve")
+plt.grid(True)
+plt.legend()
+plt.tight_layout()
+plt.show()
+print(f"Maximum theoretical power: {max_power:.2f} kW")
+print(f"Candidate rated power: {rated_power:.2f} kW")
+print(f"Wind speed at maximum theoretical power: {max_power_wind_speed:.1f} m/s")'''
