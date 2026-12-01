@@ -1,0 +1,26 @@
+import math as m
+from design_options.turbine_options import HAWT_SPACE
+from analysis.generate_designs import generate_designs
+
+#Design parameters
+Designs = generate_designs("HAWT", HAWT_SPACE)
+Design = Designs[0]
+Hub_height = Design["hub_height"]
+Diameter = Design["rotor_diameter"]
+TSR = Design["tip_speed_ratio"]
+N = 3 #number of blades
+sweep_area = m.pi * (Diameter/2)**2
+U_ref = 37.5 #wind class 3
+U_ave = 7.5 #wind class 3
+U_d = 6 #arbitrary chosen design wind speed
+Wind_speed_d = 1.4 * U_ave
+P_des = 30000
+eff = 0.7
+
+Rotational_speed_d = (60 * TSR * U_) / (m.pi * Diameter)
+
+Rotational_speed_max = 1.5 * Rotational_speed_d
+
+Yaw_rate_max = 3 - 0.01 * (sweep_area - 2)
+
+Shaft_torque_d = (30 * P_des) / (eff * m.pi * Rotational_speed_d)

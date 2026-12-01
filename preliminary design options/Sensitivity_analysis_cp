@@ -23,12 +23,9 @@ from analysis.battery import get_battery
 from analysis.solar import solar_sizing
 
 
-df = pd.read_csv("wind_results_2024.csv")
-mean_speed_40m = df["h40_mean_speed_m_s"]
-
+df = pd.read_csv("CORRECT_wind_results_2024.csv")
+density_40m = df["h40_mean_power_density_w_m2"]
 rho = isa_atmosphere(40)[0]
-wind_speed = mean_speed_40m
-wind = np.median(wind_speed)
 
 Battery_option = "Li-ion (worst)"
 Battery = get_battery(Battery_option)
@@ -38,6 +35,7 @@ evaluated_designs = []
 Designs = generate_designs("HAWT", HAWT_SPACE)
 Design = Designs[0]
 Height = Design["hub_height"]
+Sweep_area = Design["rotor_diameter"] ** 2 * np.pi / 4
 
 Cp_values = [0.3, 0.35, 0.4, 0.45, 0.5, 0.593]
 
@@ -45,9 +43,9 @@ performance = {}
 
 for Cp in Cp_values:
     performance[Cp] =[]
-    for n in wind_speed:
-        power = calculate_turbine_power(Design, rho, n, Cp=Cp)
-        performance[Cp].append(power["power_kW"])
+    for i in density_40m:
+        power = i * Sweep_area * Cp 
+        performance[Cp].append(power / 1000)
     performance[Cp] = np.array(performance[Cp])
     
 procent = {}

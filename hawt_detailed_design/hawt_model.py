@@ -60,6 +60,8 @@ print("Total probability:", np.sum(probability))
 
 
 wind_speed_mid = (wind_speed[:-1] + wind_speed[1:]) / 2
+print(f"The wind spead midpoints are {wind_speed_mid}")
+
 
 plt.bar(wind_speed_mid,probability*100,width=0.5)
 plt.xlabel("Wind speed [m/s]")
@@ -71,6 +73,7 @@ plt.show()
 swept_area = np.pi * rotor_diameter**2/4
 power = 0.5*air_density*swept_area*Cp*wind_speed_mid**3
 print("Swept area:", swept_area)
+
 
 rated_wind_speed = 9.5
 rated_power = 0.5*air_density*swept_area*Cp*rated_wind_speed**3
@@ -106,5 +109,14 @@ plt.ylabel("Probability per interval [%]")
 plt.title("HAWT Power Distribution - Wind Class 3")
 plt.grid(alpha=0.3)
 plt.show()
+
+
+below_cut_in = np.sum(probability[wind_speed_mid < cut_in_speed])
+above_cut_out = np.sum(probability[wind_speed_mid >= cut_out_speed])
+operating_probability = 1 - below_cut_in - above_cut_out
+
+print(f"Below 3 m/s: {below_cut_in * 100:.2f}%")
+print(f"Above 25 m/s: {above_cut_out * 100:.2f}%")
+print(f"Operating between 3 and 25 m/s: {operating_probability * 100:.2f}%")
 
 
