@@ -27,10 +27,6 @@ df = pd.read_csv("CORRECT_wind_results_2024.csv")
 density_40m = df["h40_mean_power_density_w_m2"]
 rho = isa_atmosphere(40)[0]
 
-Battery_option = "Li-ion (worst)"
-Battery = get_battery(Battery_option)
-Battery_volume = Battery["volume"]  # m^3
-
 evaluated_designs = []
 Designs = generate_designs("HAWT", HAWT_SPACE)
 Design = Designs[0]
@@ -49,8 +45,11 @@ for Cp in Cp_values:
     performance[Cp] = np.array(performance[Cp])
     
 procent = {}
+mean_power = {}
 
 for Cp, power in performance.items():
+    mean_power[Cp] = np.mean(power)
+    print(f"The mean power {mean_power[Cp]:.2f} at Cp = {Cp}")
     number_of_locations = len(power)
     locations_above_target = np.sum(power >= 30)
     procent[Cp] = (locations_above_target / number_of_locations) * 100
@@ -68,6 +67,17 @@ plt.ylabel("Locations reaching 30 kW (%)")
 plt.legend()
 plt.grid(True)
 plt.show()
+
+plt.figure(figsize=(7, 4))
+plt.plot(list(procent.keys()), list(procent.values()), marker="o")
+plt.plot(Cp_values[-1], percentage_list[-1], marker="o", color="red", linestyle="none",
+         label=f"Cp = {Cp_values[-1]} (Betz limit, theoretical max)")
+plt.xlabel("Cp")
+plt.ylabel("Average power output [kW]")
+plt.legend()
+plt.grid(True)
+plt.show()
+
 
 
 
