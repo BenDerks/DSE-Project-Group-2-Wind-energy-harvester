@@ -20,7 +20,7 @@ cut_in = 3
 cut_out = 25
 
 
-Solar_fraction = 0.3168 
+Solar_fraction = 0.1584
 Solar = solar_sizing(target_power * 1000, Solar_fraction)
 Solar_power = Solar["solar_average_W"]   # Convert to kW
 print(Solar_power)
@@ -83,7 +83,7 @@ plt.xlabel("Power (kW)")
 plt.ylabel("Frequency")
 plt.xlim(0, 120)
 plt.legend()
-plt.title(f"Power output distribution for 26m rotor diameter at m hub height")
+plt.title(f"Power output distribution for 21m rotor diameter at m hub height")
 plt.show()
 
 plt.figure("Wind only", figsize=(8, 5))
@@ -99,18 +99,18 @@ plt.xlabel("Power (kW)")
 plt.ylabel("Frequency")
 plt.xlim(0, 100)
 plt.legend()
-plt.title(f"Power output distribution for 26m rotor diameter at m hub height")
+plt.title(f"Power output distribution for 21m rotor diameter at m hub height")
 plt.show()
 
 
 #Volume 
 Battery_volume = 16.6 #m3
-margin = 0.15
-Turbine_volume = (Calculate_packed_volume(Design)["harvester_volume"] + Battery_volume) * (1 + margin)
-Solar_volume = 4 * 2.51
-Total_volume = (Calculate_packed_volume(Design)["harvester_volume"] + Solar_volume + Battery_volume) * (1 + margin)
+Turbine_volume = Calculate_packed_volume(Design)["harvester_volume"] + Battery_volume
+Solar_volume = 2 * 2.51
+Total_volume = Calculate_packed_volume(Design)["harvester_volume"] + Solar_volume + Battery_volume
 
-container_volume = 67.7 
+margin = 0.15
+container_volume = 67.7 * (1 - margin)
 if Total_volume >= container_volume or Turbine_volume >= container_volume:
     print("Too big")
 else:
