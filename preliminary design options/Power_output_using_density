@@ -9,16 +9,15 @@ import statistics
 
 
 df = pd.read_csv("CORRECT_wind_results_2024.csv")
-density_40m = df["h40_mean_power_density_w_m2"]
-wind_speed_40m = df["h40_mean_speed_m_s"]
 
 Designs = generate_designs("HAWT", HAWT_SPACE)
 Design = Designs[0]
-Diameter = Design["rotor_diameter"]
-Sweep_area = Design["rotor_diameter"] ** 2 * np.pi / 4
 Height = Design["hub_height"]
+wind_speed_hub = df[f"h{Height}_mean_speed_m_s"]
 cp = 0.4
 target_power = 30
+cut_in = 3
+cut_out = 25
 
 
 Solar_fraction = 0.3168 
@@ -26,15 +25,21 @@ Solar = solar_sizing(target_power * 1000, Solar_fraction)
 Solar_power = Solar["solar_average_W"]   # Convert to kW
 print(Solar_power)
 
-power = []
-power_solar = []
-for i in density_40m:
-    Power = i * Sweep_area * cp
-    power.append(Power)
-    power_solar.append(Power + Solar_power)
-    
-power = np.array(power) / 1000
-power_solar = np.array(power_solar) / 1000
+v = np.arange(0.5, 35, 1)
+A = df[f"h{Height}_weibull_A_m_s"].to_numpy()[:, None]
+k = df[f"h{Height}_weibull_k"].to_numpy()[:, None]
+probability = np.exp(-((v - 0.5) / A) ** k) - np.exp(-((v + 0.5) / A) ** k)
+power_bins = 0.5 * df[f"h{Height}_mean_air_density_kg_m3"].to_numpy()[:, None] * v ** 3 * cp * (v > cut_in) * (v < cut_out)
+power_m2 = np.sum(probability * power_bins, axis=1)
+
+Reference_speed = 6
+reference = ((wind_speed_hub >= Reference_speed) & (wind_speed_hub < Reference_speed + 0.5)).to_numpy()
+Sweep_area = target_power * 1000 / np.mean(power_m2[reference])
+Diameter = round(np.sqrt(4 * Sweep_area / np.pi), 1)
+Design["rotor_diameter"] = Diameter
+
+power = power_m2 * Sweep_area / 1000
+power_solar = power + Solar_power / 1000
 
 #Stability
 mean_power = np.mean(power)
@@ -49,6 +54,9 @@ print(f"Std of power output for {Diameter}m rotor and {Height}m hub height: {var
 print(f"Std of power output for {Diameter}m rotor and {Height}m hub height with solar: {variance_power_solar:.2f} W")
 print(f"Coefficient of variation of power for {Diameter}m rotor and {Height}m hub height {(variance_power / mean_power):.2f}")
 print(f"Coefficient of variation of power with solar for {Diameter}m rotor and {Height}m hub height {(variance_power_solar / mean_power_solar):.2f}")
+
+variability = np.sqrt(np.sum(probability * (power_bins - power_m2[:, None]) ** 2, axis=1)) / power_m2
+print(f"Variability of power over time for {Diameter}m rotor and {Height}m hub height {np.median(variability):.2f}")
 
 #Locations achieving target power 
 number_of_locations = len(power)
@@ -98,7 +106,7 @@ plt.show()
 #Volume 
 Battery_volume = 16.6 #m3
 Turbine_volume = Calculate_packed_volume(Design)["harvester_volume"] + Battery_volume
-Solar_volume = Solar["solar_volume"]
+Solar_volume = 4 * 2.51
 Total_volume = Calculate_packed_volume(Design)["harvester_volume"] + Solar_volume + Battery_volume
 
 container_volume = 67.7 
@@ -111,18 +119,9 @@ print(f"Volume turbine and battery: {Turbine_volume} m^3")
 print(f"Volume turbine, battery and solar: {Total_volume} m^3")
 
 #Time out of operation
-cut_in = 3
-cut_out = 25
-max_wind = np.max(wind_speed_40m)
-print(f"Max wind speed at 40m: {max_wind} m/s")
+max_wind = np.max(wind_speed_hub)
+print(f"Max wind speed at {Height}m: {max_wind} m/s")
 
-if len(wind_speed_40m) != len(density_40m):
-    print("Wind speed and density arrays are not the same length")
-
-for i in wind_speed_40m:
-    if i < cut_in or i > cut_out:
-        print(f"Wind speed {i} m/s is out of operation range")
-    
-
-
+downtime = 8760 * np.sum(probability * ((v < cut_in) | (v > cut_out)), axis=1)
+print(f"Time out of operation for {Diameter}m rotor and {Height}m hub height: {np.mean(downtime):.0f} hours per year")
 

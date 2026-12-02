@@ -10,7 +10,7 @@ rotor_diameter = 21.9
 hub_height = 40 
 number_of_blades = 3
 
-air_density = 1.22
+air_density = 1.225
 Cp = 0.4
 
 cut_in_speed = 3
