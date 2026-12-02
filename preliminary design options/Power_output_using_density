@@ -105,9 +105,10 @@ plt.show()
 
 #Volume 
 Battery_volume = 16.6 #m3
-Turbine_volume = Calculate_packed_volume(Design)["harvester_volume"] + Battery_volume
+margin = 0.15
+Turbine_volume = (Calculate_packed_volume(Design)["harvester_volume"] + Battery_volume) * (1 + margin)
 Solar_volume = 4 * 2.51
-Total_volume = Calculate_packed_volume(Design)["harvester_volume"] + Solar_volume + Battery_volume
+Total_volume = (Calculate_packed_volume(Design)["harvester_volume"] + Solar_volume + Battery_volume) * (1 + margin)
 
 container_volume = 67.7 
 if Total_volume >= container_volume or Turbine_volume >= container_volume:

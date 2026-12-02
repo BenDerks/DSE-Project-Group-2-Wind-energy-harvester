@@ -46,7 +46,7 @@ def Calculate_packed_volume(Design):
     Radius = Design["rotor_diameter"] / 2
     Chord = Hawt_chord_ratio * Radius
     Thickness = Hawt_thickness_ratio * Chord
-    Swept_area = np.pi * Radius*2
+    Swept_area = np.pi * Radius**2
     Breakdown["blades"] = Design["blade_count"] * Radius * Chord * Thickness
     Sections["blade"] = Sections_needed(Radius, Chord, Thickness)
     Breakdown["tower"], Sections["tower"] = Tower_volume(Design["hub_height"])
