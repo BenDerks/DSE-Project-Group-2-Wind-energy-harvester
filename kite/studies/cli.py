@@ -1,6 +1,6 @@
 """
-cli.py - The figure list and main() of  python kite/run.py
-==========================================================
+cli.py - The figure list and main() of  python kite/run.py studies
+==================================================================
 """
 
 import argparse

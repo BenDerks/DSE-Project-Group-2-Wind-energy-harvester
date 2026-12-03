@@ -20,10 +20,10 @@ FIGURES (kite/outputs/results/)
                            distribution, as the sizing); consistency_*.csv tables
 
 HOW TO RUN
-    python kite/run.py                                all figures
-    python kite/run.py size_vs_ld size_vs_fmax        only these figures
-    python kite/run.py --workers 4                    number of parallel processes
-    python kite/run.py --fresh                        ignore cached results and recompute
+    python kite/run.py studies                        all figures
+    python kite/run.py studies size_vs_ld size_vs_fmax    only these figures
+    python kite/run.py studies --workers 4            number of parallel processes
+    python kite/run.py studies --fresh                ignore cached results and recompute
 
     Results are cached in kite/outputs/kite_cache.pkl, keyed by the case and by the contents
     of the model and wind code (kite/model/, kite/wind/) and the wind data file. A changed
