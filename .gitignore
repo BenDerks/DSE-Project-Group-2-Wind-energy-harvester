@@ -1,0 +1,17 @@
+# Python bytecode (regenerated on every run)
+__pycache__/
+*.py[cod]
+
+# Local environments and editor settings
+.venv/
+.ipynb_checkpoints/
+.spyproject/
+.vscode/
+.idea/
+
+# Generated results (regenerate by running the code)
+outputs/
+*.pkl
+
+# Old files, kept in the git history
+OLD/
