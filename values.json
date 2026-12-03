@@ -1,0 +1,43 @@
+{
+  "system": {
+    "target_power": {"value": 30.0, "unit": "kW"},
+    "design_wind_speed": {"value": 6.0, "unit": "m/s"},
+    "container_volume": {"value": 67.7, "unit": "m^3"},
+    "volume_margin": {"value": 0.15, "unit": "-"}
+  },
+  "wind": {
+    "data_file": {"value": "data/wind_results_2024.csv", "unit": "-"},
+    "timeseries_file": {"value": null, "unit": "-"}
+  },
+  "turbine": {
+    "rotor_diameter": {"value": null, "unit": "m"},
+    "hub_height": {"value": null, "unit": "m"},
+    "cut_in": {"value": null, "unit": "m/s"},
+    "cut_out": {"value": null, "unit": "m/s"},
+    "rated_power": {"value": null, "unit": "kW"},
+    "mean_power": {"value": null, "unit": "kW"},
+    "packed_volume": {"value": null, "unit": "m^3"},
+    "mass": {"value": null, "unit": "kg"},
+    "power_curve_v": {"value": null, "unit": "m/s"},
+    "power_curve_P": {"value": null, "unit": "kW"}
+  },
+  "kite": {
+    "projected_area": {"value": null, "unit": "m^2"},
+    "flying_height_min": {"value": null, "unit": "m"},
+    "flying_height_max": {"value": null, "unit": "m"},
+    "max_tether_force": {"value": null, "unit": "N"},
+    "cut_in": {"value": null, "unit": "m/s"},
+    "cut_out": {"value": null, "unit": "m/s"},
+    "rated_power": {"value": null, "unit": "kW"},
+    "mean_power": {"value": null, "unit": "kW"},
+    "packed_volume": {"value": null, "unit": "m^3"},
+    "mass": {"value": null, "unit": "kg"},
+    "power_curve_v": {"value": null, "unit": "m/s"},
+    "power_curve_P": {"value": null, "unit": "kW"}
+  },
+  "battery": {
+    "capacity": {"value": null, "unit": "kWh"},
+    "volume": {"value": null, "unit": "m^3"},
+    "mass": {"value": null, "unit": "kg"}
+  }
+}
