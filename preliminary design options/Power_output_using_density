@@ -19,11 +19,24 @@ target_power = 30
 cut_in = 3
 cut_out = 25
 
+#Calculate solar
+Solar_fraction = 0.292
+V_pallet = 2.51
+n_panels_per_pallet = 36
+CF = 0.15
+P_solar = 0.44 #kW
+n_pallets = 4 #change this
+Solar_volume = V_pallet * n_pallets
+Solar_power = n_pallets * n_panels_per_pallet * 0.44 * CF 
+print(f"Solar volume: {Solar_volume} m^3")
+print(f"Solar power: {Solar_power} kW")
 
-Solar_fraction = 0.1584
-Solar = solar_sizing(target_power * 1000, Solar_fraction)
-Solar_power = Solar["solar_average_W"]   # Convert to kW
-print(Solar_power)
+#Check if not too much solar
+solar_fraction = 0.33
+if Solar_power / (target_power) > solar_fraction:
+    print("Solar fraction is too high")
+    print(f"Solar fraction is {Solar_power / (target_power)}")
+
 
 v = np.arange(0.5, 35, 1)
 A = df[f"h{Height}_weibull_A_m_s"].to_numpy()[:, None]
@@ -32,14 +45,19 @@ probability = np.exp(-((v - 0.5) / A) ** k) - np.exp(-((v + 0.5) / A) ** k)
 power_bins = 0.5 * df[f"h{Height}_mean_air_density_kg_m3"].to_numpy()[:, None] * v ** 3 * cp * (v > cut_in) * (v < cut_out)
 power_m2 = np.sum(probability * power_bins, axis=1)
 
+
 Reference_speed = 6
 reference = ((wind_speed_hub >= Reference_speed) & (wind_speed_hub < Reference_speed + 0.5)).to_numpy()
-Sweep_area = target_power * 1000 / np.mean(power_m2[reference])
-Diameter = round(np.sqrt(4 * Sweep_area / np.pi), 1)
-Design["rotor_diameter"] = Diameter
+
+Designs = generate_designs("HAWT", HAWT_SPACE)
+Design = Designs[0]
+Height_ref = 40
+Height = Design["hub_height"]
+Diameter = Design["rotor_diameter"]
+Sweep_area = Design["rotor_diameter"] ** 2 * np.pi / 4
 
 power = power_m2 * Sweep_area / 1000
-power_solar = power + Solar_power / 1000
+power_solar = power + Solar_power 
 
 #Stability
 mean_power = np.mean(power)
