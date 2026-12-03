@@ -60,21 +60,16 @@ power = power_m2 * Sweep_area / 1000
 power_solar = power + Solar_power 
 
 #Stability
-mean_power = np.mean(power)
-mean_power_solar = np.mean(power_solar)
-variance_power = np.std(power)
-variance_power_solar = np.std(power_solar)
-#variance_power_2 = statistics.variance(power) 
+mean_power = np.mean(power[reference])
+mean_power_solar = np.mean(power_solar[reference])
 
-print(f"Average power output for {Diameter}m rotor and {Height}m hub height: {mean_power:.2f} kW")
-print(f"Average power output for {Diameter}m rotor and {Height}m hub height with solar: {mean_power_solar:.2f}kW")
-print(f"Std of power output for {Diameter}m rotor and {Height}m hub height: {variance_power:.2f} kW")
-print(f"Std of power output for {Diameter}m rotor and {Height}m hub height with solar: {variance_power_solar:.2f} W")
-print(f"Coefficient of variation of power for {Diameter}m rotor and {Height}m hub height {(variance_power / mean_power):.2f}")
-print(f"Coefficient of variation of power with solar for {Diameter}m rotor and {Height}m hub height {(variance_power_solar / mean_power_solar):.2f}")
+print(f"Average power output for {Diameter}m rotor and {Height}m hub height at {Reference_speed}m/s: {mean_power:.2f} kW")
+print(f"Average power output for {Diameter}m rotor and {Height}m hub height at {Reference_speed}m/s with solar: {mean_power_solar:.2f} kW")
 
 variability = np.sqrt(np.sum(probability * (power_bins - power_m2[:, None]) ** 2, axis=1)) / power_m2
+variability_solar = variability * power / power_solar
 print(f"Variability of power over time for {Diameter}m rotor and {Height}m hub height {np.median(variability):.2f}")
+print(f"Variability of power over time with solar for {Diameter}m rotor and {Height}m hub height {np.median(variability_solar):.2f}")
 
 #Locations achieving target power 
 number_of_locations = len(power)
