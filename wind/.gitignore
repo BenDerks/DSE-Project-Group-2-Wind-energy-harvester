@@ -1,0 +1,15 @@
+data/
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.tif
+.env
+.cdsapirc
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+exports/
+
+# Not for GitHub: data, archive, virtual environment, CDS key
+UNTRACKED/
