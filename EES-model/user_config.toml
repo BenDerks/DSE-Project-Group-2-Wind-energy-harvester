@@ -3,7 +3,7 @@
 # SIMULATION
 # ============================================================
 [simulation]
-duration_days = 180                    # [days]
+duration_days = 182                   # [days]
 time_step = 30                        # [s]
 # ============================================================
 # LOAD
@@ -29,7 +29,7 @@ technologies = ["NFPP"]
 
 # Electrical properties
 capacity = 1000.0                        # [kWh]
-max_charge_power = 400                   # [kW]
+max_charge_power = 200                   # [kW]
 max_discharge_power = 30.0   
 dc_bus_voltage = 48.0                 # [V]
 # Initial operating conditions
@@ -205,10 +205,11 @@ volumetric_energy_density = 100  # [kWh/m3]
 time_series_file = "inputs/data/Delft_kite_power_2024_1s.csv"
 generation_mode = "wind_solar"  # "wind", "solar", "wind_solar"
 
-wind_time_series_file = "inputs/data/e5_513_0979_kite_power_2024_1s.csv"
-solar_time_series_file = "inputs/data/e5_513_0979_solar_power_2024_1s.csv"
-
-
+# wind_time_series_file = "inputs/data/e5_513_0979_kite_power_2024_1s.csv"
+# solar_time_series_file = "inputs/data/e5_513_0979_solar_power_2024_1s.csv"
+#worst 25% gone WRONG WAY AROUND DUE TO NAMING MISTAKE
+wind_time_series_file = "inputs/data/worst_solar_25%.csv"
+solar_time_series_file = "inputs/data/worst_wind_25%.csv"
 #worst Phyllipines
 # wind_time_series_file = "inputs/data/worst_kite_power_2024.csv"
 # solar_time_series_file = "inputs/data/worst_solar_power_cell_2024.csv"
