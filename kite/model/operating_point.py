@@ -31,9 +31,12 @@ def operating_point(vw, S, geo, Fmax, p=P, n=None, detail=False):
          and its reel-in (retraction) and transition time; the best cycle is kept;
       4. the best cycle's transition is recomputed with reel-out at its reel-out force,
          which adds energy and shortens the reel-out (p['transition_energy']);
-      5. if a limit was active, the next elevation (+ NUM['beta_step']) is tried and kept
-         while it gives more cycle power (p['optimise_elevation']); if no state is allowed
-         at all, the elevation is raised up to beta_max, beyond that it is cut-out.
+      5. if a limit was active, every higher elevation (in NUM['beta_step'] steps up to
+         beta_max) is tried and the one with the most cycle power is kept
+         (p['optimise_elevation']). All of them, not only while the power rises: the power
+         against elevation can dip and rise again, and stopping at the first dip gave a
+         jump down in the power curve. If no state is allowed at all, the elevation is
+         raised up to beta_max, beyond that it is cut-out.
 
     Inputs
         vw     : [m/s] wind speed at the average altitude
@@ -67,8 +70,8 @@ def operating_point(vw, S, geo, Fmax, p=P, n=None, detail=False):
     P_gen = p.get('P_gen_max')
 
     # Normal flight is at beta_o. Above the force (or generator) limit the kite is depowered
-    # (below), and the elevation is raised in NUM['beta_step'] steps while that gives more
-    # cycle power or is needed to shed force (Schelbergen 2020)
+    # (below), and every higher elevation up to beta_max is tried in NUM['beta_step'] steps;
+    # the best one is kept (Schelbergen 2020)
     overall = None
     for beta in np.arange(p['beta_o'], p['beta_max'] + 0.01, NUM['beta_step']):
         theta = radians(90 - beta)
@@ -148,12 +151,14 @@ def operating_point(vw, S, geo, Fmax, p=P, n=None, detail=False):
             return None                                      # reel-in costs more than reel-out
 
         # Keep the best elevation. With a limit active, a higher elevation can give more cycle
-        # power (reel-in starts higher and costs less), so keep raising it while that helps
+        # power (reel-in starts higher and costs less), so try every elevation up to beta_max
         # (Schelbergen et al. 2020, Table 5: reel-out elevation optimised between 25-60 deg).
+        # No early stop: the power against elevation is not always single-peaked (e.g. 25 m2
+        # kite at 16.5 m/s: 7.0 kW at 25 deg, 5.4 at 31 deg, 8.6 at 52 deg).
         if overall is None or best['Pc'] > overall[0]['Pc']:
             overall = (best, candidates)
-            if limited and p.get('optimise_elevation', True):
-                continue
+        if limited and p.get('optimise_elevation', True):
+            continue
         break
 
     if overall is None:

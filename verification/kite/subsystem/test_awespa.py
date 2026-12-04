@@ -16,9 +16,9 @@ about 160-475 m at ~30 deg) and follows the wind profile; the kite model flies a
 uniform profile (0.95-1.01 of the 200 m wind between 100 and 300 m).
 
 Acceptance: below rated wind (7-12 m/s) cycle power within 10% and reel-out force within 10%
-(verification: same model family). Above rated (14-20 m/s) within 25%, and the model not higher
-than AWESPA (it does not optimise the stroke). Dec 2026: -5 to +3% below rated, -12 to -19%
-above.
+(verification: same model family). Above rated (14-25 m/s) within 25%, and the model not higher
+than AWESPA (it does not optimise the stroke). Dec 2026: -5 to +3% below rated, -11 to -20%
+above (before the reel-in force grid was widened: -60% at 23-25 m/s).
 """
 
 from math import pi, radians, sin
@@ -64,6 +64,6 @@ def test_reel_out_force_below_rated(comparison):
 
 
 def test_power_above_rated(comparison):
-    c = comparison[comparison['v_200m'].between(14, 20)]
+    c = comparison[comparison['v_200m'].between(14, 25)]
     assert np.allclose(c['P_model'], c['P_cycle_W'], rtol=0.25)
     assert np.all(c['P_model'] <= c['P_cycle_W'] * 1.02)

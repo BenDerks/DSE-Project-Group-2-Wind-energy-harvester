@@ -56,8 +56,10 @@ CHANGES AFTER THE VERIFICATION (November 2026; see verification/ and the overvie
     2. Depower during reel-out at the force or generator limit (Luchsinger 2013, regimes
        II-III; Schmehl's reference code awe_on_mars). Before, the model could only reel out
        faster at lower force, so with a generator limit the power collapsed above rated wind.
-    3. Elevation optimised in strong wind: raised while the cycle power increases
-       (Schelbergen 2020, Table 5: 25-60 deg). Before, only when no state was allowed.
+    3. Elevation optimised in strong wind: every elevation 25-60 deg is tried and the best
+       kept (Schelbergen 2020, Table 5). Before, only when no state was allowed; until
+       Dec 2026 the search stopped at the first elevation that gave less power, which put a
+       jump down in the power curve where the power against elevation has a dip.
     4. Optional generator limit P_gen_max (default None = no limit, as before).
     5. Site elevation z_site for the air density (geometry(), size_kite()).
     6. Kite drag C_D,k,o: briefly 0.225 (L/D 4.0, measured reel-out average of the TU Delft

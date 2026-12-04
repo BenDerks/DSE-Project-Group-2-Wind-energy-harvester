@@ -1,7 +1,7 @@
 """
 Module tests of kite/model as a whole: power curve, sizing and energy bookkeeping.
 
-M2 shape of the power curve   M3 sizing (slow)   M5 energy balance of a cycle
+M2 shape of the power curve (no dips: slow)   M3 sizing (slow)   M5 energy balance of a cycle
 """
 
 import numpy as np
@@ -47,6 +47,31 @@ def test_force_limit_reached_and_held(curve):
     Fo = np.array([c['Fo'] for c in curve if isinstance(c, dict)])
     assert Fo.max() <= FMAX * (1 + 1e-6)
     assert Fo[-5:] == pytest.approx(FMAX, rel=1e-3)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize('kite', ['selected', 'S1 25 m2'])
+def test_no_dip_above_force_limit(kite):
+    """
+    Above the force limit the power curve may fall towards cut-out, but never dips: no point
+    more than 2% below both neighbours (0.5 m/s steps). A dip means the elevation search
+    missed the best elevation (it did until Dec 2026: 25 m2 kite, 7.0 kW at 16.5 m/s between
+    8.6 and 7.3 kW).
+    """
+    from math import radians, sin
+    if kite == 'selected':
+        from verification.kite.conftest import FMAX, S_SELECTED
+        p, S, F = P, S_SELECTED, FMAX
+        g = km.geometry(150.0, 300.0, F, p)
+    else:
+        p, S, F = dict(P, P_gen_max=20e3, w=22.8 / 19.75), 19.75, 5000.0
+        g = km.geometry(200 * sin(radians(25)), 385 * sin(radians(25)), F, p)
+    v = np.arange(10.0, P['v_cutout'] + 0.01, 0.5)
+    Pc = np.array([c['Pc'] if isinstance(c, dict) else 0.0
+                   for c in (km.operating_point(x, S, g, F, p) for x in v)])
+    dips = [v[i] for i in range(1, len(v) - 1)
+            if Pc[i] < 0.98 * min(Pc[i - 1], Pc[i + 1])]
+    assert not dips, f'dips at {dips} m/s'
 
 
 # ---- M5 energy balance -----------------------------------------------------------------------
