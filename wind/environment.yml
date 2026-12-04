@@ -1,0 +1,26 @@
+# conda alternative (useful on Windows, where rasterio/GDAL wheels can be awkward)
+name: windres
+channels: [conda-forge]
+dependencies:
+  - python>=3.11
+  - numpy
+  - pandas
+  - scipy
+  - python-duckdb
+  - pyarrow
+  - rasterio
+  - requests
+  - fastapi
+  - uvicorn
+  - pillow
+  - xarray
+  - zarr
+  - fsspec
+  - aiohttp
+  - cdsapi
+  - netcdf4
+  - pytest
+  - httpx
+  - pip
+  - pip:
+      - -e .
