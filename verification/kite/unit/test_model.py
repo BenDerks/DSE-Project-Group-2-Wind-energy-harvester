@@ -154,3 +154,36 @@ def test_operating_point_cut_out(geo):
 
 def test_operating_point_below_cut_in(geo):
     assert km.operating_point(2.0, 150.0, geo, 50e3, P) is None
+
+
+def test_operating_point_takes_best_elevation():
+    """
+    Above the force limit the elevation with the most cycle power is chosen, also when the
+    power against elevation dips first. 25 m2 kite, 5 kN, 20 kW generator, 16.5 m/s: 7.0 kW at
+    25 deg, 5.4 kW at 31 deg, 8.6 kW at 52 deg (the search used to stop at 25 deg).
+    """
+    p = dict(P, P_gen_max=20e3, w=22.8 / 19.75)
+    g = km.geometry(200 * sin(radians(25)), 385 * sin(radians(25)), 5000.0, p)
+    chosen = km.operating_point(16.5, 19.75, g, 5000.0, p)
+    each = [km.operating_point(16.5, 19.75, g, 5000.0, dict(p, beta_o=float(b), optimise_elevation=False))
+            for b in np.arange(P['beta_o'], P['beta_max'] + 0.01, 3.0)]
+    best = max(c['Pc'] for c in each if isinstance(c, dict))
+    assert chosen['Pc'] == pytest.approx(best, rel=1e-9)
+    assert chosen['beta'] > P['beta_o']
+
+
+def test_reel_in_force_grid_wide_enough():
+    """
+    The best reel-in force must lie inside the trial grid, not at its top: TU Delft V3.25 kite
+    (AWESPA set-up, F_max 8.2 kN) at 25 m/s needs about 0.45 F_max. With the old grid (top
+    0.3 F_max) the reel-in slowed to the minimum reeling speed and the power fell to a third.
+    """
+    from math import pi
+    from kite.model.numerics import NUM
+    p = dict(P, CLo=0.63, CDko=0.14, CLi=0.4, CDki=0.12, rho_t=724.0, beta_o=30.0, phi_o=11.5,
+             chi_o=93.0, Fi_min=750.0, vmax=10.0, P_gen_max=40e3, w=19.0 / 19.75)
+    g = km.geometry(160 * sin(radians(30)), 475 * sin(radians(30)), 8200.0, p)
+    g.update(dt=0.006, mt=pi / 4 * 0.006**2 * 724 * g['rbar'])
+    op = km.operating_point(24.75, 19.75, g, 8200.0, p)
+    assert op['Fi'] < max(NUM['fi_ratios']) * 8200.0
+    assert op['ti'] < 0.5 * g['dl'] / P['vmin']          # reels in well above the minimum speed
