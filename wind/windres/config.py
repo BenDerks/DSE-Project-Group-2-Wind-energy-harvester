@@ -1,8 +1,4 @@
-"""Configuration (TOML) and analysis-settings hashing.
-
-Analysis settings that change results are hashed into `analysis_id`, so results computed with
-different methods can never be silently mixed.
-"""
+# Configuration (TOML), version constants and ERA5 0.25 deg grid helpers.
 from __future__ import annotations
 
 import hashlib
@@ -11,32 +7,87 @@ import tomllib
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .physics import DensityConfig, ShearConfig
-from .version import METHOD_VERSION
+import numpy as np
 
-GWA_HEIGHTS = (10, 50, 100, 150, 200)
-GWA_LAYERS = ("wind-speed", "power-density", "combined-Weibull-A", "combined-Weibull-k")
+__version__ = "0.1.0"
+METHOD_VERSION = "m1"  # bump when a statistic changes
+SCHEMA_VERSION = 2
+
+ERA5_RES_DEG = 0.25
+EARTH_R_KM = 6371.0088
+LAPSE_RATE = 0.0065  # [K/m] ICAO standard lapse rate
+RHO_STD = 1.225  # [kg/m^3] ISA sea level
+
+
+def era5_index(lat, lon):
+    # Nearest ERA5 0.25 deg grid indices (ilat, ilon).
+    lat = np.asarray(lat, float)
+    lon = ((np.asarray(lon, float) + 180.0) % 360.0) - 180.0
+    ilat = np.rint((lat + 90.0) / ERA5_RES_DEG).astype(int)
+    ilon = np.rint((lon + 180.0) / ERA5_RES_DEG).astype(int) % 1440
+    return ilat, ilon
+
+
+def cell_padded_bbox(w, s, e, n, pad=ERA5_RES_DEG):
+    # Bbox grown by pad and snapped outward to 0.25 deg.
+    return tuple(round(float(x), 4) for x in (np.floor((w - pad) * 4) / 4, np.floor((s - pad) * 4) / 4,
+                                                np.ceil((e + pad) * 4) / 4, np.ceil((n + pad) * 4) / 4))
+
+
+def era5_point_id(ilat, ilon) -> str:
+    return f"e5_{int(ilat):03d}_{int(ilon):04d}"
+
+
+def era5_point_from_id(pid: str):
+    _, a, b = pid.split("_")
+    ilat, ilon = int(a), int(b)
+    return ilat, ilon, ilat * ERA5_RES_DEG - 90.0, ilon * ERA5_RES_DEG - 180.0
+
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    p1, p2 = np.radians(lat1), np.radians(lat2)
+    dphi = p2 - p1
+    dl = np.radians(np.asarray(lon2) - np.asarray(lon1))
+    a = np.sin(dphi / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(dl / 2) ** 2
+    return 2 * EARTH_R_KM * np.arcsin(np.sqrt(a))
+
+
+def pixel_area_km2(lat, res_deg):
+    # Approximate area of a res_deg x res_deg geographic pixel at latitude lat.
+    k = np.pi / 180.0 * EARTH_R_KM
+    return (k * res_deg) ** 2 * np.cos(np.radians(lat))
+
+
+@dataclass
+class ShearConfig:
+    method: str = "power_law_hourly"  # power_law_hourly | power_law_median | power_law_fixed
+    alpha_fixed: float = 1.0 / 7.0  # assumed; power_law_fixed and fallback only
+    v_min_m_s: float = 1.0  # alpha undefined if V10 or V100 below this
+    alpha_valid_min: float = -0.2  # hourly alpha outside this range ->
+    alpha_valid_max: float = 0.8  # point-median alpha
+
+
+@dataclass
+class DensityConfig:
+    method: str = "era5_moist_hydrostatic"  # era5_moist_hydrostatic | era5_dry_hydrostatic | constant
+    rho_constant: float = RHO_STD
+    lapse_rate_k_per_m: float = LAPSE_RATE
 
 
 @dataclass
 class RegionConfig:
     name: str = "demo"
-    countries: list[str] = field(default_factory=lambda: ["NLD"])  # ISO3 codes for GWA country files; [] = all GWA files in the database
+    countries: list[str] = field(default_factory=list)  # area codes; [] = all with a GWA file
     bbox: list[float] | None = None  # optional [W, S, E, N] clip, degrees
-    # Multi-continent regions (GWA global rasters cut per area, see sources/gwa_global.py):
-    boundaries: str | None = None  # Natural Earth admin-0 countries zip/shp, relative to db_path or absolute
+    boundaries: str | None = None  # Natural Earth admin-0 countries
     continents: list[str] = field(default_factory=list)  # Natural Earth CONTINENT values to include
-    subregions: list[str] = field(default_factory=list)  # Natural Earth SUBREGION values to include as well
-    include_overseas_parts: bool = True  # parts of European countries south of 35 N and (west of 25 W or south of 20 N)
+    subregions: list[str] = field(default_factory=list)  # Natural Earth SUBREGION values
+    include_overseas_parts: bool = True  # overseas parts of European countries
 
 
 @dataclass
 class GwaConfig:
-    heights: list[int] = field(default_factory=lambda: list(GWA_HEIGHTS))
-    layers: list[str] = field(default_factory=lambda: list(GWA_LAYERS))
-    request_delay_s: float = 2.0  # politeness delay between API requests
-    max_files_without_confirm: int = 40  # guard against bulk downloads (GWA terms)
-    global_raster_dir: str | None = None  # optional: local/remote global GWA GeoTIFFs (DTU data.dtu.dk)
+    global_raster_dir: str | None = None  # folder of the DTU global GWA GeoTIFF
 
 
 @dataclass
@@ -46,26 +97,23 @@ class ScreeningConfig:
     max_mean_speed_m_s: float | None = None
     min_power_density_w_m2: float | None = None
     logic: str = "and"
-    min_windy_share: float | None = None  # 0-1: cells where a smaller share of the land passes are excluded
-    # Screen at another height without downloading it: GWA speeds at gwa_height_m are scaled per ERA5 cell by the
-    # latest analysis' ratio mean speed(target) / mean speed(gwa_height_m); power law 1/7 where no ERA5 data.
+    min_windy_share: float | None = None  # min share of land passing (0-1)
+    # screen at this height (GWA scaled by the ERA5 ratio)
     gwa_scale_to_height_m: float | None = None
-    # Population / land filter (JRC GHS-POP grid; see sources/population.py). Off by default.
-    land_only: bool = False  # drop GWA pixels where the population grid has no data (water)
-    min_population_density_per_km2: float | None = None  # drop ERA5 cells below this density
+    land_only: bool = False  # drop GWA pixels that are not land (GHS-LAND)
+    min_population_density_per_km2: float | None = None  # exclude ERA5 cells below this density (GHS-POP)
     population_raster: str | None = None  # GHS-POP GeoTIFF, relative to db_path or absolute
-    land_raster: str | None = None  # GHS-LAND GeoTIFF, relative to db_path or absolute
+    land_raster: str | None = None  # GHS-LAND GeoTIFF
 
 
 @dataclass
 class Era5Config:
-    backend: str = "arco"  # arco | cds_timeseries | synthetic
+    backend: str = "arco"  # arco | synthetic (offline tests)
     start: str = "2015-01-01"
     end: str = "2024-12-31"
-    concurrency: int = 1  # ERA5 blocks fetched in parallel (threads); 4-8 saturates a ~150 Mbit/s link
+    concurrency: int = 1  # parallel ERA5 downloads (threads)
     max_retries: int = 4
-    # Variables to fetch and use. Wind (u/v at 10 and 100 m) is required; t2m+sp give air density,
-    # d2m adds humidity to the density, blh only feeds a diagnostic column.
+    # u/v at 10 and 100 m required; t2m, sp for density
     variables: list[str] = field(default_factory=lambda: ["u10", "v10", "u100", "v100", "t2m", "d2m", "sp", "blh"])
     max_points_without_confirm: int = 200
 
@@ -77,10 +125,11 @@ class AnalysisConfig:
     start: str | None = None  # defaults to era5.start / era5.end
     end: str | None = None
     calm_threshold_m_s: float = 0.0
-    low_wind_threshold_m_s: float = 4.0  # default stored threshold; any other is computed on demand
+    low_wind_threshold_m_s: float = 4.0
     high_wind_threshold_m_s: float = 25.0
     rolling_window_days: float = 182.0
-    deployment_start_mmdd: str | None = None  # e.g. "11-01" -> Nov-Apr if deployment_months = 6
+    # not computed; kept because part of analysis_id
+    deployment_start_mmdd: str | None = None
     deployment_months: int = 6
     shear: ShearConfig = field(default_factory=ShearConfig)
     density: DensityConfig = field(default_factory=DensityConfig)
@@ -99,14 +148,12 @@ class AnalysisConfig:
 
 @dataclass
 class ComputeConfig:
-    workers: int = 1  # analysis worker processes; 0 = all CPU cores. Not a method setting (no effect on analysis_id).
+    workers: int = 1  # worker processes; 0 = all cores
 
 
 @dataclass
 class ResultsConfig:
-    # filter applied after the analysis (results package): drop cells whose ERA5 mean speed is below this
-    min_mean_speed_m_s: float | None = None
-    mean_speed_height_m: float = 100.0
+    min_mean_speed_m_s: float | None = None  # min ERA5 mean speed at the technology height
 
 
 @dataclass
@@ -133,9 +180,8 @@ def _build(cls, data: dict):
     return obj
 
 
-def load_config(path: str | Path | None) -> AppConfig:
-    if path is None:
-        return AppConfig()
+def load_config(path: str | Path) -> AppConfig:
+    # Read a TOML config; a relative db_path is taken from the folder above config/.
     with open(path, "rb") as f:
         data = tomllib.load(f)
     cfg = _build(AppConfig, data)

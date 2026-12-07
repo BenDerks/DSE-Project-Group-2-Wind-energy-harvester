@@ -1,15 +1,4 @@
-"""Persistent storage: DuckDB catalogue + partitioned Parquet time series.
-
-Layout under <db_path>/:
-    catalog.duckdb                        metadata, screening results, derived statistics, jobs
-    raw/gwa/<ISO3>/<layer>_<h>m.tif       cached GWA GeoTIFFs (source cache)
-    timeseries/era5/<point_id>/<year>.parquet   raw ERA5 hourly series, ONE copy per ERA5 grid point
-    exports/                              user exports
-
-Why this split: hourly series are large, append-mostly and read per point -> columnar files;
-metadata/statistics are small and queried by attribute/geography -> SQL catalogue.
-DuckDB can also query the Parquet files directly (see docs/USER_GUIDE.md).
-"""
+# DuckDB catalogue and one Parquet file per ERA5 point and year.
 from __future__ import annotations
 
 import hashlib
@@ -21,7 +10,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
-from .version import SCHEMA_VERSION, __version__
+from .config import SCHEMA_VERSION, __version__
 
 RAW_COLUMNS = ["time", "u10", "v10", "u100", "v100", "t2m", "d2m", "sp", "blh"]
 
@@ -78,14 +67,8 @@ MIGRATIONS: dict[int, list[str]] = {
             analysis_id VARCHAR, point_id VARCHAR, height_m DOUBLE, year INTEGER, month INTEGER,
             mean_speed_m_s DOUBLE, mean_pd_w_m2 DOUBLE, coverage DOUBLE,
             PRIMARY KEY (analysis_id, point_id, height_m, year, month))""",
-        """CREATE TABLE IF NOT EXISTS lowwind_cache (
-            analysis_id VARCHAR, point_id VARCHAR, height_m DOUBLE, period VARCHAR, threshold DOUBLE,
-            stats_json VARCHAR, PRIMARY KEY (analysis_id, point_id, height_m, period, threshold))""",
-        """CREATE TABLE IF NOT EXISTS jobs (
-            job_id VARCHAR PRIMARY KEY, kind VARCHAR, params_json VARCHAR, status VARCHAR,
-            progress DOUBLE, message VARCHAR, created_utc TIMESTAMP, finished_utc TIMESTAMP)""",
     ],
-    2: [  # population / land filter (screening.py, sources/population.py)
+    2: [  # population / land filter
         "ALTER TABLE screening_cells ADD COLUMN IF NOT EXISTS population DOUBLE",
         "ALTER TABLE screening_cells ADD COLUMN IF NOT EXISTS land_area_km2 DOUBLE",
         "ALTER TABLE screening_cells ADD COLUMN IF NOT EXISTS pop_density_per_km2 DOUBLE",
@@ -117,7 +100,6 @@ class Store:
         if not read_only:
             self.migrate()
 
-    # ---------- schema ----------
     def migrate(self):
         with self._lock:
             self.con.execute("CREATE TABLE IF NOT EXISTS meta (key VARCHAR PRIMARY KEY, value VARCHAR)")
@@ -141,7 +123,6 @@ class Store:
         r = self.con.cursor().execute("SELECT value FROM meta WHERE key=?", [k]).fetchone()
         return r[0] if r else None
 
-    # ---------- generic helpers ----------
     def q(self, sql: str, params=None) -> pd.DataFrame:
         with self._lock:
             return self.con.execute(sql, params or []).df()
@@ -163,11 +144,11 @@ class Store:
         kw.setdefault("registered_utc", utcnow())
         self.upsert_df("datasets", pd.DataFrame([kw]))
 
-    # ---------- ERA5 raw time series ----------
     def ts_path(self, point_id: str, year: int) -> Path:
         return self.root / "timeseries" / "era5" / point_id / f"{year}.parquet"
 
     def write_point_year(self, point_id: str, year: int, df: pd.DataFrame, dataset_id: str, backend: str, n_expected: int):
+        # Store one point-year as Parquet; ok if >= 99 % of the hours have wind.
         p = self.ts_path(point_id, year)
         p.parent.mkdir(parents=True, exist_ok=True)
         df = df.copy()
@@ -175,12 +156,12 @@ class Store:
             if c not in df.columns:
                 df[c] = float("nan")
         df = df[RAW_COLUMNS]
-        df["time"] = pd.to_datetime(df["time"], utc=True).dt.tz_localize(None)  # stored as naive UTC
+        df["time"] = pd.to_datetime(df["time"], utc=True).dt.tz_localize(None)
         for c in RAW_COLUMNS[1:]:
             df[c] = df[c].astype("float32")
         tmp = p.with_suffix(".tmp")
         df.to_parquet(tmp, index=False, compression="zstd")
-        tmp.replace(p)  # atomic: interrupted writes never leave a half file
+        tmp.replace(p)  # atomic write
         n_valid = int(df[["u10", "v10", "u100", "v100"]].notna().all(axis=1).sum())
         status = "ok" if n_valid >= 0.99 * n_expected else ("partial" if n_valid > 0 else "insufficient")
         self.upsert_df(
@@ -194,35 +175,12 @@ class Store:
         self.upsert_df("era5_point_years", pd.DataFrame([dict(point_id=point_id, year=year, status=status, n_samples=0,
                        n_expected=0, dataset_id=dataset_id, backend=backend, path="", retrieved_utc=utcnow(), message=message[:500])]))
 
-    def read_raw(self, point_id: str, start=None, end=None) -> pd.DataFrame:
-        return read_raw_dir(self.root, point_id, start, end)
-
-    def point_dataset_ids(self, point_id: str) -> list[str]:
-        r = self.q("SELECT DISTINCT dataset_id FROM era5_point_years WHERE point_id=? AND status IN ('ok','partial')", [point_id])
-        return r["dataset_id"].tolist()
-
-    # ---------- integrity ----------
-    def check_integrity(self) -> list[str]:
-        problems = []
-        rows = self.q("SELECT point_id, year, path, n_samples FROM era5_point_years WHERE status IN ('ok','partial')")
-        for r in rows.itertuples():
-            p = self.root / r.path
-            if not p.exists():
-                problems.append(f"missing file for {r.point_id}/{r.year}: {p}")
-        orphans = self.q("SELECT l.location_id FROM location_era5_link l LEFT JOIN locations x USING(location_id) WHERE x.location_id IS NULL")
-        problems += [f"orphan link {x}" for x in orphans["location_id"]]
-        for r in self.q("SELECT iso3, layer, height_m, path, sha256 FROM gwa_files WHERE status='ok'").itertuples():
-            p = self.root / r.path
-            if not p.exists():
-                problems.append(f"missing GWA file {p}")
-        return problems
-
     def close(self):
         self.con.close()
 
 
 def read_raw_dir(root, point_id: str, start=None, end=None) -> pd.DataFrame:
-    """Raw ERA5 rows of one point from its Parquet files (no database access, safe in worker processes)."""
+    # Raw ERA5 rows of one point from its Parquet files (no database).
     d = Path(root) / "timeseries" / "era5" / point_id
     files = sorted(d.glob("*.parquet")) if d.exists() else []
     if start is not None or end is not None:
