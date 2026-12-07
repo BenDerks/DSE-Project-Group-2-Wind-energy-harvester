@@ -4,7 +4,7 @@ operating_point.py - Block F: best operating point at one wind speed
 """
 
 import numpy as np
-from math import sin, cos, radians, degrees
+from math import sin, cos, radians, degrees, sqrt
 
 from .params import P
 from .numerics import NUM
@@ -29,6 +29,8 @@ def operating_point(vw, S, geo, Fmax, p=P, n=None, detail=False):
          p['depower']), otherwise dropped;
       3. each allowed reel-out is combined with each trial reel-in force (NUM['fi_ratios'])
          and its reel-in (retraction) and transition time; the best cycle is kept;
+         at the end, the chosen reel-in force is refined between its neighbouring trial
+         forces (golden section, NUM['fi_refine'] steps; _refine_reel_in());
       4. the best cycle's transition is recomputed with reel-out at its reel-out force,
          which adds energy and shortens the reel-out (p['transition_energy']);
       5. if a limit was active, every higher elevation (in NUM['beta_step'] steps up to
@@ -165,7 +167,11 @@ def operating_point(vw, S, geo, Fmax, p=P, n=None, detail=False):
         return 'cutout'                                      # even 60 deg cannot shed enough force
     if overall[0]['Pc'] <= 0:
         return None
-    return overall if detail else overall[0]
+
+    # Refine the reel-in force of the chosen cycle between its neighbouring trial forces, so
+    # the reel-in force, time and power change smoothly with the wind (not in grid steps)
+    best = _refine_reel_in(overall[0], vw, S, m, geo, Fmax, p)
+    return (best, overall[1]) if detail else best
 
 
 def _depowered(vw, f, S, m, geo, theta, F_lim, F_powered, p=P, tol=0.01):
@@ -196,6 +202,60 @@ def _depowered(vw, f, S, m, geo, theta, F_lim, F_powered, p=P, tol=0.01):
             return None                          # fully depowered and still too much force
         k *= F_lim / s['Ftg']                    # fixed-point update (force ~ k)
     return None
+
+
+def _refine_reel_in(c, vw, S, m, geo, Fmax, p=P):
+    """
+    Golden-section search of the reel-in force of operating point c between the trial forces
+    next to c['Fi'] (NUM['fi_refine'] steps; 0 = off). The reel-out is kept. Without it the
+    reel-in force can only take the grid values NUM['fi_ratios'] x F_max, so reel-in force,
+    time and power jump between wind speeds. Returns c, or a better copy of it.
+    """
+    n = NUM.get('fi_refine', 0)
+    forces = sorted({max(r * Fmax, p['Fi_min']) for r in NUM['fi_ratios']})
+    if not n or len(forces) < 2:
+        return c
+    i = min(range(len(forces)), key=lambda k: abs(forces[k] - c['Fi']))
+    lo, hi = forces[max(i - 1, 0)], forces[min(i + 1, len(forces) - 1)]
+    theta = radians(90 - c['beta'])
+    vo = c['vo']
+    t_o = geo['dl'] / vo + vo / p['amax']                    # M22 (transition added after)
+    E_o = c['Po'] * geo['dl'] / vo
+    done = {}
+
+    def cycle(Fi):
+        if Fi not in done:
+            done[Fi] = None
+            reel_in = retraction(vw, S, m, geo, Fmax, theta, Fi, p)
+            tx = None if reel_in is None else transition(vw, S, m, geo, reel_in['theta_end'], theta, p)
+            if tx is not None:
+                Pc = (E_o - reel_in['E']) / (t_o + reel_in['t'] + tx['t'])     # M23
+                done[Fi] = dict(c, Pc=Pc, Pi=reel_in['P'], to=t_o, ti=reel_in['t'], tx=tx['t'],
+                                Ex=0.0, dlx=0.0, Ei=reel_in['E'], Fi=Fi, Fi_mean=reel_in['F'],
+                                Fx_mean=tx['F'], beta_end=90 - degrees(reel_in['theta_end']))
+        r = done[Fi]
+        return r['Pc'] if r is not None else -np.inf
+
+    # At the lowest trial force (usually Fi_min, light wind) the best force is mostly that
+    # bound: only search if a slightly higher force is better
+    if i == 0 and cycle(lo + 0.1 * (hi - lo)) <= cycle(lo):
+        return c
+    g = (sqrt(5) - 1) / 2
+    a, b = lo, hi
+    x1, x2 = b - g * (b - a), a + g * (b - a)
+    for _ in range(n):
+        if cycle(x1) >= cycle(x2):
+            b, x2 = x2, x1
+            x1 = b - g * (b - a)
+        else:
+            a, x1 = x1, x2
+            x2 = a + g * (b - a)
+    cycle(c['Fi'])
+    new = max((r for r in done.values() if r is not None), key=lambda r: r['Pc'])
+    if p.get('transition_energy', True):
+        new = _with_transition_energy(new, vw, S, m, geo, theta, p)
+    new = dict(new, F_mean=cycle_force(new))
+    return new if new['Pc'] > c['Pc'] else c
 
 
 def _with_transition_energy(c, vw, S, m, geo, theta, p):

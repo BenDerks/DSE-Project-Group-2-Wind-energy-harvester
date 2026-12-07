@@ -30,6 +30,7 @@ except ImportError:                     # no numba: the decorated functions stay
 FAST = dict(
     n_fo=60,                          # reel-out factors tried per elevation (operating_point)
     fi_ratios=[0.03, 0.07, 0.15, 0.3, 0.45, 0.6],  # trial reel-in forces / F_max (note below)
+    fi_refine=6,                      # golden-section steps refining the best reel-in force
     beta_step=3.0,                    # [deg] elevation step when shedding force in strong wind
     dT=0.05,                          # reel-in time step as a fraction of dl / vw
     n_transition=15,                  # angle steps in the transition
@@ -38,7 +39,8 @@ FAST = dict(
     S_tol=0.5,                        # [m2] tolerance on the kite area in the sizing loop
 )
 ACCURATE = dict(n_fo=150, fi_ratios=[0.03, 0.06, 0.1, 0.15, 0.25, 0.4, 0.5, 0.6, 0.7], beta_step=1.0,
-                dT=0.02, n_transition=50, tol_state=1e-8, p_skip=0.0, S_tol=0.2)
+                dT=0.02, n_transition=50, tol_state=1e-8, p_skip=0.0, S_tol=0.2,
+                fi_refine=12)
 # Reel-in forces: the lower end is the minimum tether force (Fi_min, Schelbergen 2020). The
 # upper end must reach the force the kite needs to be reeled in quickly in strong wind: AWESPA's
 # inertia-free QSM (awegroup) reels the TU Delft V3.25 kite in at 0.45-0.5 F_max at 23-25 m/s.
