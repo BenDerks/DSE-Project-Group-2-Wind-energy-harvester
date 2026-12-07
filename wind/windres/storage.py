@@ -1,11 +1,4 @@
-"""Storage: DuckDB catalogue (metadata, screening, statistics) + one Parquet file per ERA5 point and year.
-
-Layout under <db_path>/:
-    catalog.duckdb                               catalogue
-    raw/gwa/<area>/<layer>_<h>m.tif              GWA layer cut per area
-    timeseries/era5/<point_id>/<year>.parquet    raw ERA5 hourly series, one copy per ERA5 grid point
-    exports/                                     result tables (exports/_cache: cut-in statistics)
-"""
+# DuckDB catalogue and one Parquet file per ERA5 point and year.
 from __future__ import annotations
 
 import hashlib
@@ -155,7 +148,7 @@ class Store:
         return self.root / "timeseries" / "era5" / point_id / f"{year}.parquet"
 
     def write_point_year(self, point_id: str, year: int, df: pd.DataFrame, dataset_id: str, backend: str, n_expected: int):
-        """Store one point-year as float32 Parquet (time as naive UTC); status ok if >= 99 % of the hours have wind."""
+        # Store one point-year as Parquet; ok if >= 99 % of the hours have wind.
         p = self.ts_path(point_id, year)
         p.parent.mkdir(parents=True, exist_ok=True)
         df = df.copy()
@@ -168,7 +161,7 @@ class Store:
             df[c] = df[c].astype("float32")
         tmp = p.with_suffix(".tmp")
         df.to_parquet(tmp, index=False, compression="zstd")
-        tmp.replace(p)  # atomic: interrupted writes never leave a half file
+        tmp.replace(p)  # atomic write
         n_valid = int(df[["u10", "v10", "u100", "v100"]].notna().all(axis=1).sum())
         status = "ok" if n_valid >= 0.99 * n_expected else ("partial" if n_valid > 0 else "insufficient")
         self.upsert_df(
@@ -187,7 +180,7 @@ class Store:
 
 
 def read_raw_dir(root, point_id: str, start=None, end=None) -> pd.DataFrame:
-    """Raw ERA5 rows of one point from its Parquet files (no database access, safe in worker processes)."""
+    # Raw ERA5 rows of one point from its Parquet files (no database).
     d = Path(root) / "timeseries" / "era5" / point_id
     files = sorted(d.glob("*.parquet")) if d.exists() else []
     if start is not None or end is not None:

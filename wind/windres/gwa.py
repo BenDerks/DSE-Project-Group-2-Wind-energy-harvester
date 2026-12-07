@@ -1,20 +1,4 @@
-"""Global Wind Atlas (GWA 4) layer cut per area, the GWA file register, and the GHSL population/land grids.
-
-GWA 4 global GeoTIFF from DTU Data (CC BY 4.0, DTU_ARTICLE): wind_speed_cog_100m.tif, 0.0025 deg (~250 m), EPSG:4326,
-mean wind speed [m/s] of 2008-2017, a local (terrain-adjusted) wind climate from the WAsP microscale model.
-`extract` cuts it into one GeoTIFF per area (country or territory of Natural Earth admin-0 1:10m, public domain); pixels
-outside the area's polygons or not on land are NaN. The files are registered in gwa_files and read by screening.py.
-Areas (config [region]): Natural Earth CONTINENT and SUBREGION values, plus parts of European countries outside Europe
-(exterior-ring centroid south of 35 N and west of 25 W or south of 20 N: e.g. French Guiana, Reunion; not the Canary
-Islands, Madeira, the Azores or Russia). Areas crossing the antimeridian are split into code and code_W.
-
-Population and land (JRC GHSL, CC BY 4.0):
-  GHS-POP  R2023A, epoch 2025, 30 arc-second grid, EPSG:4326: residents per pixel (0 over water and empty land alike).
-  GHS-LAND R2022A, epoch 2018, 1 km Mollweide (ESRI:54009): land area [m2] per pixel; nodata = open sea, 0 = inland water.
-GHS-LAND is reprojected once onto the GHS-POP grid (area-weighted average, sea counted as 0 land) and cached as a
-GeoTIFF next to the population file. A GWA pixel is land when its 30" pixel has land fraction >= 0.5 (~1 km, so a coastal
-fringe of up to ~1 km is approximate). Per ERA5 cell: population, land area [km2], density = population / land area.
-"""
+# Global Wind Atlas layer per area, GWA file register, GHSL population and land grids.
 from __future__ import annotations
 
 import os
@@ -31,7 +15,7 @@ from .config import ERA5_RES_DEG, cell_padded_bbox, pixel_area_km2
 from .storage import Store, sha256_file, utcnow
 
 DTU_ARTICLE = "https://data.dtu.dk/articles/dataset/Global_Wind_Atlas_4/28955267"
-DTU_FILES = {  # (layer, height) -> (file name, download URL, md5 published by DTU Data)
+DTU_FILES = {  # (layer, height) -> (file, URL, md5)
     ("wind-speed", 100): ("wind_speed_cog_100m.tif", "https://ndownloader.figshare.com/files/54328562",
                           "1f4fd8a452ff543fd7fc8e68dc3eccc9"),
 }
@@ -41,7 +25,7 @@ POP_URL = ("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_POP_GLOBE_
            "GHS_POP_E2025_GLOBE_R2023A_4326_30ss/V1-0/GHS_POP_E2025_GLOBE_R2023A_4326_30ss_V1_0.zip")
 LAND_URL = ("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_LAND_GLOBE_R2022A/"
             "GHS_LAND_E2018_GLOBE_R2022A_54009_1000/V1-0/GHS_LAND_E2018_GLOBE_R2022A_54009_1000_V1_0.zip")
-LAND_THRESHOLD = 0.5  # land fraction above which a GWA pixel counts as land
+LAND_THRESHOLD = 0.5  # land fraction for a land pixel
 
 
 def register_gwa(store: Store):
@@ -80,7 +64,7 @@ def file_path(store: Store, iso3: str, layer: str, height: int) -> Path:
 
 
 def _row(iso3, layer, height, path, url, resolved, status, msg, **extra):
-    """One gwa_files row."""
+    # One gwa_files row.
     base = dict(iso3=iso3, layer=layer, height_m=height, path=path, source_url=url, resolved_url=resolved,
                 gwa_version=extra.get("gwa_version", ""), sha256=extra.get("sha256", ""),
                 crs_declared=extra.get("crs_declared", ""), crs_used=extra.get("crs_used", ""),
@@ -95,7 +79,7 @@ def available_files(store: Store):
 
 
 def region_countries(store: Store, cfg) -> list[str]:
-    """Configured area codes, or (empty list) every area with a wind-speed file in this database."""
+    # Configured area codes, or all areas with a wind-speed file.
     if cfg.region.countries:
         return [c.upper() for c in cfg.region.countries]
     f = available_files(store)
@@ -103,7 +87,7 @@ def region_countries(store: Store, cfg) -> list[str]:
 
 
 class GwaRaster:
-    """Read access to one GWA layer file, optionally clipped to a bbox (W, S, E, N)."""
+    # Read access to one GWA layer file, optionally clipped to a bbox (W, S, E, N).
 
     def __init__(self, path: Path, bbox=None):
         self.path = Path(path)
@@ -143,7 +127,7 @@ class GwaRaster:
 
 
 class PopulationGrid:
-    """Population and land fraction on the GHS-POP 30" grid, for one bbox (W, S, E, N)."""
+    # Population and land fraction on the GHS-POP 30" grid, for one bbox (W, S, E, N).
 
     def __init__(self, pop_path: Path, land_path: Path, bbox):
         self.pop_path, self.land_path = Path(pop_path), Path(land_path)
@@ -200,7 +184,7 @@ class PopulationGrid:
         return (t.c, t.f + h * t.e, t.c + w * t.a, t.f)
 
     def rows_cols(self, lat, lon):
-        """Population-grid row/col index for 1-D latitude and longitude vectors (-1 = outside)."""
+        # Population-grid row/col for lat/lon vectors (-1 = outside).
         t = self.transform
         r = np.floor((t.f - np.asarray(lat, float)) / -t.e).astype(np.int64)
         c = np.floor((np.asarray(lon, float) - t.c) / t.a).astype(np.int64)
@@ -209,7 +193,7 @@ class PopulationGrid:
         return r, c
 
     def land_mask(self, lat, lon) -> np.ndarray:
-        """2-D land mask for a regular GWA grid given its 1-D lat (rows) and lon (cols) centre vectors."""
+        # Land mask for a regular GWA grid.
         r, c = self.rows_cols(lat, lon)
         out = np.zeros((len(r), len(c)), dtype=bool)
         rv, cv = r >= 0, c >= 0
@@ -218,7 +202,7 @@ class PopulationGrid:
         return out
 
     def cell_table(self) -> pd.DataFrame:
-        """Population, land area and density per ERA5 cell (key = ilat * 1440 + ilon)."""
+        # Population, land area and density per ERA5 cell (key = ilat * 1440 + ilon).
         h, w = self.shape
         t = self.transform
         lat = t.f + (np.arange(h) + 0.5) * t.e
@@ -248,7 +232,7 @@ def _ring_centroid(ring):
 
 
 def select_areas(boundaries_path, continents, subregions=(), overseas_parts=True) -> list[dict]:
-    """Areas to include: [{code, name, continent, subregion, polygons}] (polygons = GeoJSON MultiPolygon coords)."""
+    # Areas to include, with their polygons.
     import shapefile  # pyshp
 
     cont = set(continents or [])
@@ -282,7 +266,7 @@ def select_areas(boundaries_path, continents, subregions=(), overseas_parts=True
 
 
 def _extract_area(args) -> dict:
-    """Worker: cut one area out of the global raster, clip to its polygons and to land, write a GeoTIFF."""
+    # Worker: cut one area from the global layer and clip it to land.
     code, polys, src_path, out_path, pop_path, land_path = args
     xs = [pt[0] for p in polys for ring in p for pt in ring]
     ys = [pt[1] for p in polys for ring in p for pt in ring]
@@ -330,7 +314,7 @@ def _extract_area(args) -> dict:
 
 
 def extract(store: Store, cfg, layer="wind-speed", height=100, workers=4, progress=None) -> pd.DataFrame:
-    """Cut the global layer into per-area files for the configured region and register them (areas already done are skipped)."""
+    # Cut the global layer per area and register the files.
     from concurrent.futures import ProcessPoolExecutor, as_completed
 
     reg, sc = cfg.region, cfg.screening

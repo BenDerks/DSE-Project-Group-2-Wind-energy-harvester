@@ -1,13 +1,4 @@
-"""Command line interface: python -m windres.cli <command> --config config/world_2024.toml
-
-commands:
-  extract-gwa       cut the DTU global GWA layer into one file per area of the region (--workers N processes)
-  screen            GWA screening -> candidate ERA5 cells (stored)
-  ingest-era5       hourly ERA5 for the candidate cells (resumable; --confirm above the point guard)
-  ingest-elevation  ERA5 model orography, downloaded once (--confirm downloads it again)
-  analyse           statistics of every ingested cell
-  sites             result table per technology (--out, --turbine-height, --kite-height, --all-cells, --cell-set)
-"""
+# Command line: python -m windres.cli <command> --config config/world_2024.toml
 from __future__ import annotations
 
 import argparse
@@ -26,7 +17,7 @@ def _progress(f, msg):
 
 
 def _candidate_points(store):
-    """ERA5 points of the candidate cells of the latest screening (cells that pass and are not excluded)."""
+    # ERA5 points of the latest screening's candidate cells.
     sid = store.q("SELECT screening_id FROM screening_runs ORDER BY created_utc DESC LIMIT 1")
     if not len(sid):
         raise SystemExit("--candidates-only needs a screening; run screen first")

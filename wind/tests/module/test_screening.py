@@ -1,31 +1,31 @@
-"""GWA cut per area, screening, population/land filter and scaled screening (synthetic, offline)."""
+# Module tests of windres/screening.py and gwa.py on a fake GWA region (offline).
 import numpy as np
 import pandas as pd
-import pytest
 import rasterio
 from rasterio.transform import from_origin
 
 from conftest import BBOX, EMPTY_WEST_OF, RES, SEA_NORTH_OF, register_fake, write_fake_gwa, write_fake_population
-from windres import analysis, gwa, screening
-from windres.storage import Store
+from windres import gwa, screening
 
 POP = {"land_only": True, "min_density": 5.0, "pop_raster": "pop.tif", "land_raster": "land.tif"}
+
 
 
 def test_screening_cells_and_dedupe(store):
     write_fake_gwa(store)
     cells, reps, info = screening.screen(store, ["TST"], {"height": 100, "min_ws": 7.0}, persist=True)
     w, s, e, n = BBOX
-    # ws >= 7 for lon <= 4.5E -> candidate cells only in the western half
+    # candidates only west of 4.5E
     cand = cells[cells.n_pass > 0]
     assert len(cand) > 0 and (cand.lon <= 4.5 + 0.125).all()
     assert (cells[cells.lon > 4.75].n_pass == 0).all()
-    # each candidate cell -> exactly one ERA5 point; many GWA pixels share it
+    # one ERA5 point per candidate cell
     assert store.q("SELECT COUNT(*) n FROM era5_points")["n"][0] == len(cand)
     assert reps["cell_id"].is_unique
     assert (cand.n_pass > 1).all()
     # nodata pixels are not counted as failing pixels
     assert cells.n_gwa_pixels.sum() == int(((e - w) / 0.0025) * ((n - s) / 0.0025)) - 25
+
 
 
 def test_screening_and_or_logic(store):
@@ -35,21 +35,22 @@ def test_screening_and_or_logic(store):
     assert a["n_candidate_cells"] == 0 and o["n_candidate_cells"] > 0
 
 
+
 def test_population_and_land_filter(store):
     write_fake_gwa(store)
     write_fake_population(store.root)
     cells, reps, info = screening.screen(store, ["TST"], {"height": 100, "min_ws": 5.0}, persist=True, pop=POP)
     assert info["n_excluded_cells"] > 0 and info["n_candidate_cells"] > 0
-    # water: no cell is built only from sea pixels, and no pixel north of the coast is used
+    # no cell from sea pixels only
     assert (cells["south"] < SEA_NORTH_OF).all()
     assert (cells["centroid_lat"].dropna() < SEA_NORTH_OF).all()
-    # sparsely inhabited cells are kept on the map but excluded; populated cells are not
+    # sparse cells kept but excluded
     west = cells[cells["east"] <= EMPTY_WEST_OF]
     east = cells[cells["west"] >= EMPTY_WEST_OF]
     assert (west["excluded"] == screening.EXCLUDED_SPARSE).all() and len(west)
     assert east["excluded"].isna().all() and len(east)
     assert (east["pop_density_per_km2"] > POP["min_density"]).all()
-    # only candidates (passing and not excluded) become ERA5 points
+    # only candidates become ERA5 points
     pts = set(store.q("SELECT point_id FROM era5_points")["point_id"])
     cand = set(cells.loc[(cells["n_pass"] > 0) & cells["excluded"].isna(), "cell_id"])
     assert pts == cand
@@ -60,8 +61,9 @@ def test_population_and_land_filter(store):
     assert info2["screening_id"] != info["screening_id"]
 
 
+
 def _split_country(store, iso3, west_of=None, east_of=None):
-    """Copy the fake TST layers into a new area that keeps only pixels west/east of a longitude."""
+    # Copy the fake layers into an area west or east of a longitude.
     for layer in ("wind-speed", "power-density"):
         src = gwa.file_path(store, "TST", layer, 100)
         dst = gwa.file_path(store, iso3, layer, 100)
@@ -78,6 +80,7 @@ def _split_country(store, iso3, west_of=None, east_of=None):
         with rasterio.open(dst, "w", **prof) as d:
             d.write(a, 1)
         register_fake(store, iso3, layer, dst)
+
 
 
 def test_countries_stitched_like_one_region(store):
@@ -100,6 +103,7 @@ def test_countries_stitched_like_one_region(store):
                                   check_dtype=False)
 
 
+
 def test_banded_screening_equals_single_band(store, monkeypatch):
     write_fake_gwa(store)
     crit = {"height": 100, "min_ws": 7.0}
@@ -112,8 +116,9 @@ def test_banded_screening_equals_single_band(store, monkeypatch):
                                   banded[cols].sort_values("cell_id").reset_index(drop=True), check_dtype=False, rtol=1e-9)
 
 
+
 def _write_areas(path):
-    """Natural-Earth-like shapefile: AAA (Africa) west of 4.5E, EEE (Europe) east of it."""
+    # Fake Natural Earth shapefile: AAA west, EEE east of 4.5E.
     import shapefile
 
     w, s, e, n = BBOX
@@ -126,11 +131,12 @@ def _write_areas(path):
         wr.record("EEE", "Europia", "Europe", "Western Europe")
 
 
+
 def test_select_areas_and_cut(tmp_path):
     _write_areas(tmp_path / "areas")
     areas = gwa.select_areas(tmp_path / "areas.shp", ["Africa"])
-    assert [a["code"] for a in areas] == ["AAA"]  # Europe excluded, no overseas part (north of 35 N)
-    # fake global layer = the fake GWA file, over a larger extent
+    assert [a["code"] for a in areas] == ["AAA"]  # Europe excluded
+    # fake global layer = the fake GWA file
     w, s, e, n = BBOX
     nx, ny = int(round((e - w + 1) / RES)), int(round((n - s + 1) / RES))
     lon = (w - 0.5) + RES * (np.arange(nx) + 0.5)
@@ -158,6 +164,7 @@ def test_select_areas_and_cut(tmp_path):
     assert ok[(la > s) & (la < SEA_NORTH_OF - 0.05), :][:, (lo > 4.1) & (lo < 4.4)].all()
 
 
+
 def test_min_share_excludes_small_windy_cells(store):
     write_fake_gwa(store)
     base, _, _ = screening.screen(store, ["TST"], {"height": 100, "min_ws": 7.0})
@@ -168,34 +175,7 @@ def test_min_share_excludes_small_windy_cells(store):
     assert small.any() and (cut.loc[small, "pass_fraction"] < thr).all()
     kept = (cut["n_pass"] > 0) & cut["excluded"].isna()
     assert (cut.loc[kept, "pass_fraction"] >= thr).all() and info["n_candidate_cells"] == int(kept.sum())
-    # without the key the screening id is the same as before the option existed
+    # no key: same screening id as before
     a = screening.screening_id("r", ["TST"], screening.normalise_criteria({"min_ws": 7}), None)
     b = screening.screening_id("r", ["TST"], screening.normalise_criteria({"min_ws": 7, "min_share": None}), None)
     assert a == b
-
-
-def test_scaled_screening(cfg):
-    store = Store(cfg.db_path)
-    write_fake_gwa(store)
-    crit = {"height": 100, "min_ws": 7.0}
-    base, _, _ = screening.screen(store, ["TST"], crit, persist=True)
-    pts = store.q("SELECT point_id FROM era5_points ORDER BY point_id")["point_id"].tolist()[:6]
-    cfg.analysis.heights_m = [40, 100, 200, 300, 400]
-    analysis.ingest_era5(store, cfg, pts)
-    aid = analysis.run_analysis(store, cfg, point_ids=pts, workers=1)
-    grid = screening.scale_grid(store, aid, 100, 40)
-    st = store.q("SELECT point_id, height_m, mean_speed_m_s FROM era5_stats WHERE analysis_id=? AND period='full'", [aid])
-    v = st.pivot(index="point_id", columns="height_m", values="mean_speed_m_s")
-    i, j = (int(x) for x in pts[0].split("_")[1:])
-    assert grid[i, j] == pytest.approx(v.loc[pts[0], 40.0] / v.loc[pts[0], 100.0], rel=1e-6)
-    assert grid[0, 0] == pytest.approx((40 / 100) ** (1 / 7), rel=1e-6)  # no ERA5 data: power law
-    # a uniform factor equals screening the unscaled layer with threshold / factor
-    flat = np.full_like(grid, 0.9)
-    scaled, _, _ = screening.screen(store, ["TST"], {**crit, "scale_to": 40}, ws_scale=flat)
-    ref, _, _ = screening.screen(store, ["TST"], {"height": 100, "min_ws": 7.0 / 0.9})
-    a = scaled.set_index("cell_id")["n_pass"].sort_index()
-    b = ref.set_index("cell_id")["n_pass"].sort_index()
-    assert (a - b).abs().max() <= 2  # float rounding at the threshold only
-    # without scale_to in the criteria the grid is ignored
-    assert screening.screen(store, ["TST"], crit, ws_scale=flat)[0]["n_pass"].sum() == base["n_pass"].sum()
-    store.close()

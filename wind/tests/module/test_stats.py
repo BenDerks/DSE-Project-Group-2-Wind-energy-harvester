@@ -1,4 +1,4 @@
-"""Height conversion, air density, Weibull fit and low-wind events (windres.stats)."""
+# Module tests of windres/stats.py: one function at a time against hand calculations.
 import numpy as np
 import pandas as pd
 import pytest
@@ -72,7 +72,7 @@ def test_power_law_extrapolation_hourly_alpha():
 
 
 def test_alpha_fallback_is_flagged_not_clipped():
-    # first hour: V10 below v_min -> alpha undefined -> uses point median from other hours
+    # V10 below v_min: alpha from the point median
     v10 = np.array([0.5, 5.0, 5.0, 5.0])
     v100 = np.array([3.0, 5.0 * 10**0.2, 5.0 * 10**0.2, 5.0 * 10**0.2])
     r = convert_to_height(raw_frame(v10, v100), 400, ShearConfig(), DensityConfig(method="constant"))
