@@ -80,13 +80,17 @@ def load_time_series(Config):
                 .mean()
                 .reset_index()
             )
-
+        
         # Read the original time-series data in chunks.
         for Chunk in pd.read_csv(
             File_path,
             chunksize=Chunk_size,
             usecols=["time_s", Power_column]
         ):
+            if Chunk["time_s"].isna().any():
+                raise ValueError(
+                    f"Missing time values in {Source_name} dataset."
+                )
             Chunk = Chunk[
                 Chunk["time_s"] < Simulation_duration_seconds
             ]
@@ -96,10 +100,7 @@ def load_time_series(Config):
 
             Chunk = Chunk.copy()
 
-            if Chunk["time_s"].isna().any():
-                raise ValueError(
-                    f"Missing time values in {Source_name} dataset."
-                )
+           
 
             if Chunk[Power_column].isna().any():
                 raise ValueError(
