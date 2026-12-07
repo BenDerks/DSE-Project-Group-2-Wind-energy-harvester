@@ -10,10 +10,10 @@ import matplotlib.pyplot as plt
 
 from .. import wind as da
 from .settings import RESULT_DIR, SITE_ELEVATION, WORKERS
-from .cases import cases_fmax, cases_height, cases_ld, cases_per_class, cases_sensitivity
+from .cases import cases_fmax, cases_height, cases_ld, cases_per_class
 from .runner import run_cases
 from .figures_per_class import fig_power_curves, fig_wind_classes
-from .figures_studies import fig_sensitivity, fig_size_vs_fmax, fig_size_vs_height, fig_size_vs_ld
+from .figures_studies import fig_size_vs_fmax, fig_size_vs_height, fig_size_vs_ld
 from .figures_summary import cases_best, fig_best_designs
 from .consistency import cases_selected, fig_output_consistency
 
@@ -23,7 +23,6 @@ FIGURES = {
     'size_vs_ld': (cases_ld, fig_size_vs_ld),
     'size_vs_fmax': (cases_fmax, fig_size_vs_fmax),
     'power_curves': (cases_per_class, fig_power_curves),
-    'sensitivity': (cases_sensitivity, fig_sensitivity),
     'wind_classes': (lambda: [], fig_wind_classes),
     'best_designs': (cases_best, fig_best_designs),
     'output_consistency': (cases_selected, fig_output_consistency),

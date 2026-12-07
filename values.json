@@ -44,7 +44,7 @@
     "tether_length": {"value": 709.9, "unit": "m"},
     "loading_factor": {"value": 0.343, "unit": "-"},
     "kite_lifetime": {"value": 1.66, "unit": "yr"},
-    "updated": {"value": "2026-12-04", "unit": "-"}
+    "updated": {"value": "2026-12-07", "unit": "-"}
   },
   "battery": {
     "capacity": {"value": null, "unit": "kWh"},

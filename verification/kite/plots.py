@@ -18,6 +18,8 @@ FIGURES
     7_products_falcon_skysails.png S3 + S4 in one graph
     8_falcon_reel_in_sensitivity.png  S3  Falcon cycle power at rated wind against the reel-in
                                        depower (sensitivity, not a test)
+    9_sensitivity.png/.pdf         kite area of the selected design against the model parameters
+                                       (made by sensitivity.py, not by this script)
 
 The test bands in the overview are the ones in the subsystem tests; keep them equal when a
 test changes. Run time: about a minute with numba.

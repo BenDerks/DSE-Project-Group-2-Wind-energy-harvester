@@ -141,7 +141,7 @@ SKYSAILS = dict(
                                     #       fitted to the measured curve [W] (the only fitted value;
                                     #       the model's 4.5 is the TU Delft V3 LEI kite incl. turns,
                                     #       a different kite type). 4.5 gives -25 to -45% at 7-11 m/s.
-    F_max=200e3 / 4,                # [N]   no published force limit. Minimum breaking load of a
+    F_max=50e3,                # [N]   no published force limit. Minimum breaking load of a
                                     #       14 mm Dyneema rope, about 200 kN [R], divided by a
                                     #       safety factor of 4 [F]. (Before: our own allowable
                                     #       stress 700 MPa x 14 mm = 108 kN, which let the model

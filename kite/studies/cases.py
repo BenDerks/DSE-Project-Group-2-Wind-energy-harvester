@@ -12,7 +12,7 @@ from .. import model as km
 from .. import wind as da
 from .settings import (BASE, CACHE_FILE, FMAX_CLASSES, FMAX_LIMIT, FMAX_VALUES, HEIGHT_CLASSES, HEIGHT_STROKES,
                        HEIGHT_ZMAX_LIMIT, HEIGHT_ZMIN, KITE, LD_CLASSES, LD_VALUES, S_MAX,
-                       SENS_CLASS, SENSITIVITY, SITE_ELEVATION, USE_SITE_ELEVATION)
+                       SITE_ELEVATION, USE_SITE_ELEVATION)
 
 
 # =====================================================================================
@@ -112,10 +112,3 @@ def cases_ld():
 
 def cases_fmax():
     return [make_case(c, Fmax=F) for c in FMAX_CLASSES for F in FMAX_VALUES]
-
-
-def cases_sensitivity():
-    cases = [make_case(SENS_CLASS)]
-    for key, lo, hi, _ in SENSITIVITY:
-        cases += [make_case(SENS_CLASS, **{key: lo}), make_case(SENS_CLASS, **{key: hi})]
-    return cases
