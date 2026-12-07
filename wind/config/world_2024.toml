@@ -3,7 +3,7 @@
 # are excluded with the JRC GHS-POP / GHS-LAND grids.
 #
 # GWA comes from the DTU global layer (the country API must not be used for bulk downloads), cut into
-# one file per Natural Earth area by `windres extract-gwa` (see docs/USER_GUIDE.md §3b).
+# one file per Natural Earth area by `extract-gwa`.
 # Needs CDSAPI_KEY in .env (or env var / ~/.cdsapirc). Never put the key in this file.
 db_path = "UNTRACKED/data/world_2024"
 
@@ -17,8 +17,6 @@ include_overseas_parts = true             # e.g. French Guiana, Reunion; never R
 
 [gwa]
 global_raster_dir = "raw/gwa_global"      # wind_speed_cog_100m.tif from DTU Data (14.1 GB)
-heights = [100]
-layers = ["wind-speed"]
 
 [screening]
 gwa_height_m = 100
@@ -43,7 +41,7 @@ label = "world-2024"
 heights_m = [40, 100, 200, 300, 400]      # 40 m log-interpolated (10-100 m); 100 m = ERA5; 200-400 m extrapolated
 low_wind_threshold_m_s = 4.0
 high_wind_threshold_m_s = 25.0
-deployment_start_mmdd = "11-01"
+deployment_start_mmdd = "11-01"           # not computed any more; kept because it is part of analysis_id
 deployment_months = 6
 
 [analysis.shear]
@@ -56,5 +54,4 @@ method = "era5_dry_hydrostatic"           # sp + t2m; no dewpoint downloaded
 workers = 0                               # analysis processes; 0 = all CPU cores
 
 [results]
-min_mean_speed_m_s = 4.0                  # drop cells whose ERA5 2024 mean speed at 40 m is below 4 m/s
-mean_speed_height_m = 40
+min_mean_speed_m_s = 4.0                  # sites per technology: drop cells below 4 m/s ERA5 mean speed at the technology height
