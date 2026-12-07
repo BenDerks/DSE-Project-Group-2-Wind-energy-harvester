@@ -31,7 +31,7 @@ technologies = ["NFPP"]
 capacity = 1000.0                        # [kWh]
 max_charge_power = 200                   # [kW]
 max_discharge_power = 30.0   
-dc_bus_voltage = 48.0                 # [V]
+dc_bus_voltage = 400.0                 # [V]
 # Initial operating conditions
 initial_soc = 0.80                       # [-]                         # [-]
 # Thermal properties
