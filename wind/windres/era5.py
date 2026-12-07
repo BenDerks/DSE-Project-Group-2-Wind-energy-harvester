@@ -1,15 +1,4 @@
-"""ERA5 hourly single-level data (ARCO backend, synthetic stand-in) and the ERA5 model orography.
-
-arco       Copernicus/ECMWF ARCO Zarr, geo-chunked store for long point series (ARCO_GEO_URL). Auth: header
-           "Authorization: Bearer <CDS API key>". Chunks are streamed into memory; only the extracted point
-           series are stored (Parquet). No GRIB/NetCDF files are saved.
-synthetic  Offline ERA5-like series for the tests. Registered with is_synthetic = TRUE; never resource evidence.
-Variables: u/v at 10 m and 100 m [m/s], t2m and d2m [K], sp [Pa], blh [m]. ERA5 has no hourly single-level wind above 100 m.
-
-Orography: ERA5 surface geopotential (invariant in time) / g0 = mean ground elevation [m] of each 0.25 deg cell, the
-terrain the ERA5 model uses (consistent with its surface pressure); a ~28 km cell mean, ~0 over sea. One global field
-(721 x 1440, ~2 MB) is downloaded once with the CDS API to raw/era5/era5_orography_0p25.nc. Source: C3S CDS, CC BY 4.0.
-"""
+# ERA5 hourly data (ARCO download, synthetic for tests) and ERA5 orography.
 from __future__ import annotations
 
 import os
@@ -31,7 +20,7 @@ CDS_URL = "https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-lev
 OROGRAPHY_FILE = "raw/era5/era5_orography_0p25.nc"
 OROGRAPHY_DATASET_ID = "ERA5_orography"
 
-# our column -> candidate variable names in the store (short name first, CDS long name second)
+# our column -> variable names in the store
 VAR_CANDIDATES = {
     "u10": ["u10", "10m_u_component_of_wind"],
     "v10": ["v10", "10m_v_component_of_wind"],
@@ -45,7 +34,7 @@ VAR_CANDIDATES = {
 
 
 def cds_api_key() -> str | None:
-    """Key lookup order: env CDSAPI_KEY, ./.env or ./UNTRACKED/.env (CDSAPI_KEY=...), ~/.cdsapirc ('key: ...'). Never logged."""
+    # CDS key from CDSAPI_KEY, .env, UNTRACKED/.env or ~/.cdsapirc.
     k = os.environ.get("CDSAPI_KEY")
     env = next((f for f in (Path(".env"), Path("UNTRACKED/.env")) if f.exists()), None)
     if not k and env:
@@ -105,7 +94,7 @@ class ArcoBackend:
         self.lon_0_360 = bool(lon.max() > 180)
 
     def fetch(self, point_ids, start, end) -> dict[str, pd.DataFrame]:
-        """Fetch several points; neighbouring points are loaded as one box so shared chunks are transferred once."""
+        # Fetch several points; neighbours are loaded as one box.
         pts = [era5_point_from_id(p) for p in point_ids]
         lats = np.array([p[2] for p in pts])
         lons = np.array([p[3] for p in pts])
@@ -129,7 +118,7 @@ class ArcoBackend:
 
 
 class SyntheticBackend:
-    """Deterministic ERA5-like series for the offline tests. NOT ERA5."""
+    # Deterministic ERA5-like series for the offline tests. NOT ERA5.
 
     name = "synthetic"
 
@@ -147,7 +136,7 @@ class SyntheticBackend:
             ilat, ilon, lat, lon = era5_point_from_id(pid)
             rng = np.random.default_rng([ilat, ilon, int(t[0].year), int(t[0].day_of_year), self.seed])
             target = self.target.get(pid, 8.0)
-            # AR(1) gaussian components -> Rayleigh/Weibull-like speed with ~2-day memory
+            # AR(1) components -> Weibull-like speed
             phi = np.exp(-1 / 30.0)
             e = rng.standard_normal((2, n)) * np.sqrt(1 - phi**2)
             x = lfilter([1.0], [1.0, -phi], e, axis=1)
@@ -159,7 +148,7 @@ class SyntheticBackend:
             sp = np.hypot(u100, v100)
             scale = target / max(np.mean(sp), 1e-6) * (1 + 0.04 * rng.standard_normal())  # interannual variability
             u100, v100 = u100 * scale, v100 * scale
-            # 10 m: diurnal shear cycle (stable nights -> higher alpha)
+            # 10 m: diurnal shear cycle
             alpha = 0.14 + 0.10 * np.cos(2 * np.pi * (hod - 3) / 24) + 0.03 * rng.standard_normal(n)
             f = 10.0 ** (-alpha)
             df = pd.DataFrame({
@@ -197,7 +186,7 @@ def orography_path(store) -> Path:
 
 
 def download_orography(store, force: bool = False) -> Path:
-    """Fetch the global ERA5 surface geopotential once (CDS API). Returns the local file."""
+    # Download the ERA5 surface geopotential once (CDS API).
     target = orography_path(store)
     if target.exists() and not force:
         return target
@@ -210,7 +199,7 @@ def download_orography(store, force: bool = False) -> Path:
                            quiet=True, progress=False)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(".part")
-    # the field does not change in time; any single hour gives the same values
+    # time-invariant field
     client.retrieve(CDS_DATASET, {"product_type": ["reanalysis"], "variable": ["geopotential"], "year": ["2024"],
                                   "month": ["01"], "day": ["01"], "time": ["00:00"], "data_format": "netcdf",
                                   "download_format": "unarchived"}, str(tmp))
@@ -220,7 +209,7 @@ def download_orography(store, force: bool = False) -> Path:
 
 
 def load_orography(store) -> np.ndarray | None:
-    """Elevation [m] as array [ilat, ilon] (indices of config.era5_index), or None when not downloaded."""
+    # Elevation [m] as an [ilat, ilon] array, or None.
     path = orography_path(store)
     if not path.exists():
         return None
@@ -236,7 +225,7 @@ def load_orography(store) -> np.ndarray | None:
 
 
 def elevation_m(store, lat, lon) -> np.ndarray:
-    """Cell-mean ground elevation [m] at the ERA5 grid points nearest to lat/lon (NaN without the file)."""
+    # Cell-mean ground elevation [m] at the nearest ERA5 points.
     grid = load_orography(store)
     lat = np.asarray(lat, float)
     if grid is None:

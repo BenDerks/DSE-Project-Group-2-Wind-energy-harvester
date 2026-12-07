@@ -45,7 +45,8 @@ Code: `config` (settings, ERA5 grid), `storage` (DuckDB + Parquet), `era5` (down
 `gwa` (GWA layer, population/land grids), `screening`, `stats` (height conversion, density, Weibull,
 low-wind events), `analysis` (ingest and per-cell statistics), `results` (tables), `cli`.
 
-Tests: `python -m pytest -q` (offline, synthetic data).
+Tests (offline, synthetic data): `python -m pytest -q`; `tests/module` checks one module at a time, `tests/subsystem`
+the chain screening -> ERA5 ingest -> analysis -> result tables.
 
 `coverage_maps/` has the cells where the turbine and the kite deliver 30 kW.
 

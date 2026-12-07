@@ -1,4 +1,4 @@
-"""Shared fixtures. Everything here is synthetic and offline; no network access is used."""
+# Shared fixtures. Everything here is synthetic and offline; no network access is used.
 import numpy as np
 import pytest
 import rasterio
@@ -17,7 +17,7 @@ EMPTY_WEST_OF = 4.5  # nobody lives west of this longitude
 
 
 def register_fake(store: Store, iso3, layer, p):
-    """Register a fake GWA file in gwa_files (as extract-gwa does for a real one)."""
+    # Register a fake GWA file in gwa_files (as extract-gwa does for a real one).
     with rasterio.open(p) as d:
         b, res = d.bounds, d.res[0]
     store.upsert_df("gwa_files", gwa._row(iso3, layer, 100, str(p.relative_to(store.root)), "test://fake", "test://fake",
@@ -26,7 +26,7 @@ def register_fake(store: Store, iso3, layer, p):
 
 
 def write_fake_gwa(store: Store, iso3="TST"):
-    """Fake GWA files: speed increases westward (4.0E -> 9 m/s, 5.0E -> 5 m/s)."""
+    # Fake GWA files: speed increases westward (4.0E -> 9 m/s, 5.0E -> 5 m/s).
     w, s, e, n = BBOX
     nx, ny = int(round((e - w) / RES)), int(round((n - s) / RES))
     lon = w + RES * (np.arange(nx) + 0.5)
@@ -48,7 +48,7 @@ def write_fake_gwa(store: Store, iso3="TST"):
 
 
 def write_fake_population(root):
-    """Fake GHS-POP (30", EPSG:4326) and GHS-LAND (1 km Mollweide, nodata = sea) around the test BBOX."""
+    # Fake GHS-POP and GHS-LAND around the test BBOX.
     res = 1 / 120
     w, s, e, n = 3.5, 51.5, 5.5, 53.0
     nx, ny = int(round((e - w) / res)), int(round((n - s) / res))

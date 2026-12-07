@@ -1,23 +1,4 @@
-"""Wind physics (height conversion, air density, power density), Weibull fit and low-wind events.
-
-Units are SI unless the name says otherwise: speed [m/s], height [m above ground], pressure [Pa],
-temperature [K], density [kg/m^3], power density [W/m^2].
-
-Height conversion (ERA5 has hourly wind at 10 m and 100 m only):
-    direct              requested height is 10 m or 100 m
-    log_interp          10 m < h < 100 m, linear in ln(z) between the two levels (hourly)
-    power_law_hourly    h > 100 m, power law with the hourly alpha(t) from 10/100 m
-    power_law_median    h > 100 m, power law with the point's median valid alpha (constant)
-    power_law_fixed     h > 100 m, power law with an assumed constant alpha
-
-Weibull: maximum likelihood with location 0 on speeds above the calm threshold; calms are reported as
-calm_fraction. k solves sum(v^k ln v)/sum(v^k) - 1/k - mean(ln v) = 0 (Cohen 1965), A = mean(v^k)^(1/k).
-
-Low-wind events: a sample is low when V < threshold (strict). NaN samples and timestamp gaps larger than
-1.5 x the nominal step split the record; events never bridge a gap. Duration = low samples x step [h].
-Events touching a segment edge are censored (true duration may be longer); cause_* says which edge.
-The longest event is a resource statistic, not the storage autonomy requirement.
-"""
+# Height conversion, air density, Weibull fit and low-wind events (SI units).
 from __future__ import annotations
 
 import math
@@ -40,18 +21,18 @@ MIN_SAMPLES = 50  # minimum non-calm samples for a Weibull fit
 
 
 def wind_speed(u, v):
-    """Horizontal wind speed V = sqrt(u^2 + v^2) [m/s]. NaN propagates."""
+    # Horizontal wind speed V = sqrt(u^2 + v^2) [m/s]. NaN propagates.
     return np.hypot(np.asarray(u, dtype=float), np.asarray(v, dtype=float))
 
 
 def vapour_pressure_pa(dewpoint_k):
-    """Actual vapour pressure from dewpoint (Bolton 1980, over water) [Pa]."""
+    # Actual vapour pressure from dewpoint (Bolton 1980, over water) [Pa].
     td_c = np.asarray(dewpoint_k, dtype=float) - 273.15
     return 611.2 * np.exp(17.67 * td_c / (td_c + 243.5))
 
 
 def air_density_surface(sp_pa, t2m_k, d2m_k=None):
-    """Near-surface air density rho = (p - e)/(R_d T) + e/(R_v T) [kg/m^3]; without dewpoint e = 0 (dry air)."""
+    # Air density (p - e)/(R_d T) + e/(R_v T) [kg/m^3]; dry air without dewpoint.
     p = np.asarray(sp_pa, dtype=float)
     t = np.asarray(t2m_k, dtype=float)
     e = np.zeros_like(p) if d2m_k is None else vapour_pressure_pa(d2m_k)
@@ -59,10 +40,7 @@ def air_density_surface(sp_pa, t2m_k, d2m_k=None):
 
 
 def density_ratio_with_height(t2m_k, z_m, z_ref_m=2.0, lapse=LAPSE_RATE):
-    """rho(z)/rho(z_ref) for a hydrostatic atmosphere with constant lapse rate (assumption).
-
-    T(z) = T_ref - lapse (z - z_ref);  rho(z)/rho_ref = (T/T_ref)^(g/(R_d lapse) - 1).
-    """
+    # rho(z) / rho(z_ref), hydrostatic with a constant lapse rate.
     t_ref = np.asarray(t2m_k, dtype=float)
     t_z = t_ref - lapse * (z_m - z_ref_m)
     expo = G0 / (R_D * lapse) - 1.0
@@ -70,12 +48,12 @@ def density_ratio_with_height(t2m_k, z_m, z_ref_m=2.0, lapse=LAPSE_RATE):
 
 
 def power_density(rho, v):
-    """Instantaneous wind power density 0.5 rho V^3 [W/m^2]."""
+    # Instantaneous wind power density 0.5 rho V^3 [W/m^2].
     return 0.5 * np.asarray(rho, dtype=float) * np.asarray(v, dtype=float) ** 3
 
 
 def shear_exponent(v_lo, v_hi, z_lo=Z_LO, z_hi=Z_HI, v_min=1.0):
-    """Hourly power-law exponent alpha = ln(V_hi/V_lo)/ln(z_hi/z_lo); NaN where a speed is below v_min or missing."""
+    # Hourly alpha = ln(V_hi/V_lo) / ln(z_hi/z_lo); NaN below v_min.
     v_lo = np.asarray(v_lo, dtype=float)
     v_hi = np.asarray(v_hi, dtype=float)
     ok = (v_lo >= v_min) & (v_hi >= v_min) & np.isfinite(v_lo) & np.isfinite(v_hi)
@@ -85,7 +63,7 @@ def shear_exponent(v_lo, v_hi, z_lo=Z_LO, z_hi=Z_HI, v_min=1.0):
 
 
 def log_interp(v_lo, v_hi, z, z_lo=Z_LO, z_hi=Z_HI):
-    """Speed linear in ln(z) between two levels (interpolation only)."""
+    # Speed linear in ln(z) between two levels (interpolation only).
     w = np.log(z / z_lo) / np.log(z_hi / z_lo)
     return np.asarray(v_lo, float) + (np.asarray(v_hi, float) - np.asarray(v_lo, float)) * w
 
@@ -98,8 +76,7 @@ class HeightResult:
 
 
 def convert_to_height(raw: pd.DataFrame, height_m: float, shear: ShearConfig, dens: DensityConfig) -> HeightResult:
-    """Hourly wind speed and air density at height_m from a raw ERA5 frame (u10, v10, u100, v100; optional sp, t2m, d2m,
-    blh). `info` records the method, parameters and validity flags. Never modifies `raw`."""
+    # Hourly wind speed and air density at height_m from raw ERA5.
     h = float(height_m)
     if not (Z_LO <= h <= MAX_HEIGHT_M):
         raise ValueError(f"height_m must be within [{Z_LO}, {MAX_HEIGHT_M}] m AGL, got {h}")
@@ -216,7 +193,7 @@ def weibull_mean_cube(A, k):
 
 
 def weibull_diagnostics(v, A, k, calm_threshold: float = 0.0) -> dict:
-    """KS statistic, Weibull-plot R^2, and moment ratios (fit / empirical) on non-calm samples."""
+    # KS statistic, Weibull-plot R^2 and moment ratios.
     v = np.asarray(v, dtype=float)
     pos = np.sort(v[np.isfinite(v) & (v > calm_threshold)])
     nan = float("nan")
@@ -237,7 +214,7 @@ def weibull_diagnostics(v, A, k, calm_threshold: float = 0.0) -> dict:
 
 
 def _segments(times: np.ndarray, valid: np.ndarray, step_ns: int):
-    """(start_idx, end_idx_exclusive) of contiguous valid runs."""
+    # (start_idx, end_idx_exclusive) of contiguous valid runs.
     n = len(times)
     if n == 0:
         return []
@@ -245,7 +222,7 @@ def _segments(times: np.ndarray, valid: np.ndarray, step_ns: int):
     if n > 1:
         dt = np.diff(times.astype("int64"))
         brk[1:] = dt > 1.5 * step_ns
-    # a run starts at a valid sample whose predecessor is invalid or separated by a gap
+    # run start: valid sample after an invalid one or a gap
     v = valid.astype(bool)
     prev_ok = np.zeros(n, dtype=bool)
     prev_ok[1:] = v[:-1] & ~brk[1:]
@@ -331,8 +308,7 @@ def summarise_events(ev: pd.DataFrame, v, threshold: float) -> dict:
 
 
 def rolling_worst(times, v, pd_inst, threshold: float, window_days: float = 182.0) -> dict:
-    """Worst rolling window (182 d ~ six months) of mean speed, mean power density and fraction of time below
-    threshold. Windows need >= 90 % valid samples to count."""
+    # Worst 182-day window of mean speed, power density and time below threshold.
     nan = float("nan")
     out = {
         "rolling_window_days": window_days,

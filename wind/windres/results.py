@@ -1,18 +1,4 @@
-"""Result tables: one row per analysed cell (wind statistics + cut-in statistics), and the sites per technology.
-
-Cut-in statistics are computed from the stored hourly series with the same height conversion and event definition
-as the analysis (stats.low_wind_events): a spell is a run of consecutive hours with V < cut-in (V == cut-in counts as
-reached); missing hours split spells; spells touching the start or end of the record are censored.
-
-Sites per technology (`windres sites`): the screening of the config ([screening] speed threshold, windy land share,
-land and population filter) and the ERA5 mean-speed filter ([results]) are run once per technology at its own height
-(turbine: hub height; kite: mean flying height). The output has the result columns for every cell that passes for at
-least one technology, plus turbine_site / kite_site, the windy land share per technology and, when the hub height is
-not an analysed height, the ERA5 statistics at that height. Nothing is written to the database. Cells that pass a
-screening but have no ERA5 series are counted, not included.
---all-cells: no per-technology screening; every cell of the widest stored screening that has ERA5 statistics.
---cell-set: no filter; every land cell of that screening, with or without ERA5 data (GWA values at the GWA height).
-"""
+# Result tables per cell and sites per technology.
 from __future__ import annotations
 
 import re
@@ -31,13 +17,13 @@ from .storage import Store, read_raw_dir
 
 CUTIN_HEIGHTS = (40, 100, 200)
 TABLE_HEIGHTS = (40, 100, 200, 300, 400)
-CHUNK = 200  # points per worker task (few, larger tasks keep the workers busy)
+CHUNK = 200  # points per worker task
 STAT_COLUMNS = (("mean_speed_m_s", "mean_speed_m_s"), ("mean_pd_w_m2", "mean_power_density_w_m2"),
                 ("mean_rho_kg_m3", "mean_air_density_kg_m3"), ("weibull_A", "weibull_A_m_s"), ("weibull_k", "weibull_k"))
 
 
 def cutin_point(raw: pd.DataFrame, heights, a: AnalysisConfig, start, end, threshold: float) -> dict:
-    """Cut-in statistics of one point (pure function)."""
+    # Cut-in statistics of one point (pure function).
     raw = raw.copy()
     raw["time"] = pd.to_datetime(raw["time"])
     idx = pd.date_range(pd.Timestamp(start), pd.Timestamp(end) + pd.Timedelta(hours=23), freq="1h")
@@ -87,7 +73,7 @@ def _cutin_task(args):
 
 def cutin_table(store: Store, cfg, analysis_id: str, threshold: float = 6.0, heights=CUTIN_HEIGHTS, point_ids=None,
                 workers: int | None = None, progress=None) -> pd.DataFrame:
-    """Cut-in statistics for every analysed point, cached as Parquet under exports/_cache (only without point_ids)."""
+    # Cut-in statistics per analysed point, cached under exports/_cache.
     cache = store.root / "exports" / "_cache" / f"cutin_{analysis_id}_{threshold:g}_{'-'.join(map(str, heights))}.parquet"
     full_run = point_ids is None
     if full_run and cache.exists():
@@ -124,7 +110,7 @@ def cutin_table(store: Store, cfg, analysis_id: str, threshold: float = 6.0, hei
 
 
 def country_names(store: Store) -> dict:
-    """Area code -> name, from the GWA file register ('... Natural Earth BRA (Brazil) ...')."""
+    # Area code -> name from the GWA file register.
     out = {}
     for code, url in store.q("SELECT DISTINCT iso3, resolved_url FROM gwa_files").itertuples(index=False):
         m = re.search(r"Natural Earth (\S+) \((.*?)\) and", str(url or ""))
@@ -133,7 +119,7 @@ def country_names(store: Store) -> dict:
 
 
 def results_tables(store: Store, analysis_id: str, screening_id: str, cutin: pd.DataFrame):
-    """(cells, results): every screened cell with its status, and one wide row per analysed point."""
+    # (cells, results): screened cells and one row per analysed point.
     cells = store.q("SELECT * FROM screening_cells WHERE screening_id=?", [screening_id])
     names = country_names(store)
     cells["country"] = cells["countries"].fillna("").map(lambda s: "; ".join(names.get(c, c) for c in s.split(",") if c))
@@ -170,16 +156,14 @@ def results_tables(store: Store, analysis_id: str, screening_id: str, cutin: pd.
                           "gwa_area_ge_threshold_km2": res["point_id"].map(meta["pass_area_km2"]),
                           "gwa_windy_land_share_pct": res["point_id"].map(meta["windy_land_share_pct"]),
                           "population_per_km2": res["point_id"].map(meta["pop_density_per_km2"])})
-    # mean ground elevation of the cell (ERA5 model orography); empty until ingest-elevation has run
+    # empty before ingest-elevation
     front["elevation_m"] = np.round(elevation_m(store, front["lat"].to_numpy(float), front["lon"].to_numpy(float)), 1)
     results = pd.concat([front, res.drop(columns="point_id")], axis=1)
     return cells, results
 
 
 def mean_speed_at(means: pd.DataFrame, z: float) -> pd.Series:
-    """ERA5 mean speed of every point at height z from the analysed heights (columns of `means`).
-    Up to 100 m: linear in ln(z) through 40 and 100 m, which is exact for the mean because every hour is
-    log-interpolated between 10 and 100 m. Above 100 m: linear in z between the analysed heights."""
+    # ERA5 mean speed at height z: linear in ln(z) up to 100 m, linear in z above.
     if z <= 100:
         return means[40.0] + (means[100.0] - means[40.0]) * np.log(z / 40.0) / np.log(100.0 / 40.0)
     hs = sorted(h for h in means.columns if h >= 100)
@@ -189,7 +173,7 @@ def mean_speed_at(means: pd.DataFrame, z: float) -> pd.Series:
 
 
 def scale_grid(means: pd.DataFrame, z: float, gwa_height: float, alpha_fallback: float = 1 / 7) -> np.ndarray:
-    """Per ERA5 cell factor V(z) / V(gwa_height), as screening.scale_grid (same fallback and limits)."""
+    # Per-cell factor V(z) / V(gwa_height), as screening.scale_grid.
     grid = np.full((721, 1440), (z / gwa_height) ** alpha_fallback, dtype="float32")
     r = (mean_speed_at(means, z) / means[float(gwa_height)]).dropna()
     ij = r.index.str.extract(r"e5_(\d+)_(\d+)").astype(int)
@@ -198,7 +182,7 @@ def scale_grid(means: pd.DataFrame, z: float, gwa_height: float, alpha_fallback:
 
 
 def write_sites(store: Store, cfg, out, turbine_height, kite_height, all_cells, cell_set, progress) -> dict:
-    """Write the sites table (see the module docstring) to the CSV `out`; returns a summary."""
+    # Write the sites table to `out`; returns a summary.
     a_eff, start, end = effective_analysis(cfg)
     aid = a_eff.analysis_id()
     means = store.q("SELECT point_id, height_m, mean_speed_m_s FROM era5_stats WHERE analysis_id=? AND period='full'",
@@ -206,10 +190,10 @@ def write_sites(store: Store, cfg, out, turbine_height, kite_height, all_cells, 
     if not len(means):
         raise SystemExit(f"no statistics for analysis {aid}; run analyse with this config first")
 
-    if all_cells or cell_set:  # the widest stored screening only, no height-specific wind test
+    if all_cells or cell_set:  # widest stored screening, no wind test
         sid = store.q("SELECT screening_id FROM screening_runs ORDER BY n_candidate_cells DESC LIMIT 1").iloc[0, 0]
         cells, res = results_tables(store, aid, sid, cutin_table(store, cfg, aid, progress=progress))
-        if cell_set:  # every land cell of the region; GWA values are at the GWA height, unscaled
+        if cell_set:  # every land cell; GWA values unscaled
             cells["has_weather_data"] = cells["cell_id"].isin(res["point_id"])
             res = cells[["cell_id", "lat", "lon", "country", "land_area_km2", "population", "pop_density_per_km2",
                          "n_gwa_pixels", "gwa_ws_mean_all", "gwa_ws_max", "windy_land_share_pct", "has_weather_data"]] \
@@ -238,7 +222,7 @@ def write_sites(store: Store, cfg, out, turbine_height, kite_height, all_cells, 
                              of_which_without_era5_series=int(speed.isna().sum()),
                              of_which_era5_mean_below_minimum=int((speed < min_speed).sum()), sites=len(site[tech]))
 
-    # result columns for every analysed cell of the widest stored screening
+    # every analysed cell of the widest screening
     sid = store.q("SELECT screening_id FROM screening_runs ORDER BY n_candidate_cells DESC LIMIT 1").iloc[0, 0]
     _, res = results_tables(store, aid, sid, cutin_table(store, cfg, aid, progress=progress))
     for tech in heights:
@@ -246,7 +230,7 @@ def write_sites(store: Store, cfg, out, turbine_height, kite_height, all_cells, 
         res[f"{tech}_windy_land_share_pct"] = res["point_id"].map(share[tech])
     res = res[res["turbine_site"] | res["kite_site"]].reset_index(drop=True)
 
-    # ERA5 statistics at the turbine hub height from the hourly series; skipped when that height is in the table
+    # ERA5 statistics at hub height if not analysed
     zt = turbine_height
     pids = [] if f"h{zt:g}_weibull_k" in res else res.loc[res["turbine_site"], "point_id"].tolist()
     variables = tuple(cfg.era5.variables) if cfg.era5.variables else None

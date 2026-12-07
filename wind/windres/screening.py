@@ -1,18 +1,4 @@
-"""GWA pixel screening, aggregated into 0.25 deg ERA5 cells (candidate areas).
-
-  GWA pixel               0.0025 deg pixel of a GWA layer
-  screening cell          the ERA5 grid cell (centred on an ERA5 grid point) containing the pixels
-  candidate area          the passing GWA pixels inside one cell
-  representative pixel    passing pixel with the highest GWA mean speed in the cell (location_id gwa_*)
-  ERA5 grid point         centre of the cell; ONE hourly series shared by every location in the cell
-
-Areas are processed one at a time and in bands of BAND_ROWS rows; partial per-cell sums, counts and maxima are
-stitched into one cell table (a cell on a border combines the pixels of every area it touches).
-Population filter: GWA pixels that are not land are dropped (land_only); cells below the population density
-threshold stay in the table with excluded = 'sparsely_inhabited' and are not ERA5 candidates.
-Windy-share filter (min_share): cells where less than this share of the land pixels passes get
-excluded = 'small_windy_area'.
-"""
+# GWA pixel screening, aggregated into 0.25 deg ERA5 cells.
 from __future__ import annotations
 
 import hashlib
@@ -37,7 +23,7 @@ RES_DEG = 0.0025
 EXCLUDED_SPARSE = "sparsely_inhabited"
 EXCLUDED_SMALL = "small_windy_area"
 CELL_KEYS = ("logic", "height", "min_share", "scale_to")  # criteria that are not pixel-layer thresholds
-BAND_ROWS = 2000  # GWA rows per band (5 deg): bounds memory for very large areas
+BAND_ROWS = 2000  # GWA rows per band (5 deg)
 
 
 def normalise_criteria(c: dict) -> dict:
@@ -48,15 +34,15 @@ def normalise_criteria(c: dict) -> dict:
             keep[key] = float(v)
     keep["logic"] = (c.get("logic") or "and").lower()
     keep["height"] = int(c.get("height", 100))
-    if c.get("min_share") not in (None, "", 0):  # only when used, so earlier screening ids are unchanged
+    if c.get("min_share") not in (None, "", 0):  # only when used: ids unchanged
         keep["min_share"] = float(c["min_share"])
-    if c.get("scale_to") not in (None, "", 0):  # GWA speeds scaled to this height (see scale_grid)
+    if c.get("scale_to") not in (None, "", 0):  # GWA speeds scaled to this height
         keep["scale_to"] = float(c["scale_to"])
     return keep
 
 
 def normalise_population(p: dict | None) -> dict | None:
-    """Population/land filter settings, or None when the filter is off."""
+    # Population/land filter settings, or None when the filter is off.
     if not p:
         return None
     land_only = bool(p.get("land_only"))
@@ -76,14 +62,14 @@ def cfg_criteria(cfg) -> dict:
 
 
 def cfg_population(cfg) -> dict | None:
-    """Population/land filter settings from the config (None when off)."""
+    # Population/land filter settings from the config (None when off).
     s = cfg.screening
     return normalise_population({"land_only": s.land_only, "min_density": s.min_population_density_per_km2,
                                  "pop_raster": s.population_raster, "land_raster": s.land_raster})
 
 
 def cfg_ws_scale(store, cfg):
-    """Grid for screening.gwa_scale_to_height_m (None when off). Needs an analysis with both heights."""
+    # Speed scaling grid for gwa_scale_to_height_m (None when off).
     s = cfg.screening
     if not s.gwa_scale_to_height_m or float(s.gwa_scale_to_height_m) == float(s.gwa_height_m):
         return None
@@ -95,7 +81,7 @@ def cfg_ws_scale(store, cfg):
 
 def screening_id(region: str, countries, crit: dict, bbox, pop: dict | None = None) -> str:
     d = {"r": region, "c": sorted(countries), "crit": crit, "bbox": bbox}
-    if pop:  # only when used, so ids of screenings without the filter are unchanged
+    if pop:  # only when used: ids unchanged
         d["pop"] = {k: pop[k] for k in ("land_only", "min_density")}
     blob = json.dumps(d, sort_keys=True)
     return "sc_" + hashlib.sha256(blob.encode()).hexdigest()[:10]
@@ -107,7 +93,7 @@ def _population_grid(pop_path: str, land_path: str, bbox: tuple):
 
 
 def population_grid(store: Store, countries, pop: dict, bbox=None):
-    """PopulationGrid covering all GWA files of `countries` (whole ERA5 cells), clipped to bbox."""
+    # PopulationGrid covering the GWA files of `countries`.
     files = gwa.available_files(store)
     files = files[files["iso3"].isin([c.upper() for c in countries])]
     if not len(files):
@@ -124,7 +110,7 @@ def population_grid(store: Store, countries, pop: dict, bbox=None):
 
 
 def _band_partial(ws, passed, valid, pdv, lon, lat):
-    """Per-cell partial aggregates for one block of pixels (or None if it has no valid pixel)."""
+    # Per-cell partial sums for one block of pixels.
     rows, cols = np.nonzero(valid)  # row-major, same pixel order as ravel()
     if not len(rows):
         return None
@@ -166,8 +152,7 @@ def _read_win(d, win):
 
 
 def scale_grid(store: Store, analysis_id: str, from_h: float, to_h: float, alpha_fallback: float = 1 / 7) -> np.ndarray:
-    """Per ERA5 cell factor V(to_h) / V(from_h) from an analysis' mean speeds, as a (721, 1440) grid indexed like
-    era5_index, clipped to 0.5-1.5. Cells without both heights get the power-law factor (to_h / from_h) ** alpha_fallback."""
+    # Per-cell speed factor V(to_h) / V(from_h), clipped to 0.5-1.5.
     grid = np.full((721, 1440), (to_h / from_h) ** alpha_fallback, dtype="float32")
     st = store.q("""SELECT a.point_id, a.mean_speed_m_s / b.mean_speed_m_s AS r FROM era5_stats a JOIN era5_stats b
                     ON a.point_id = b.point_id AND a.analysis_id = b.analysis_id AND a.period = b.period
@@ -182,8 +167,7 @@ def scale_grid(store: Store, analysis_id: str, from_h: float, to_h: float, alpha
 
 
 def _country_cells(store: Store, iso3: str, crit: dict, bbox, pgrid, ws_scale=None):
-    """Per-cell partial aggregates for one area, read in bands of BAND_ROWS rows (a cell cut by a band edge gets two
-    partial rows, which _stitch adds up exactly like a cell shared by two areas)."""
+    # Per-cell partial aggregates for one area, read in bands of BAND_ROWS rows.
     h = crit["height"]
     p_ws = gwa.file_path(store, iso3, "wind-speed", h)
     if not p_ws.exists():
@@ -213,7 +197,7 @@ def _country_cells(store: Store, iso3: str, crit: dict, bbox, pgrid, ws_scale=No
             nr = min(BAND_ROWS, int(win.height) - r0)
             bw = rasterio.windows.Window(win.col_off, win.row_off + r0, win.width, nr)
             arrs = {lay: _read_win(d, bw) for lay, d in opened.items()}
-            if ws_scale is not None:  # GWA speed at another height, per ERA5 cell (power density scales with V^3)
+            if ws_scale is not None:  # GWA speed at another height (PD ~ V^3)
                 f = ws_scale[np.ix_(era5_index(lat[r0:r0 + nr], np.zeros(nr))[0], era5_index(np.zeros_like(lon), lon)[1])]
                 arrs["wind-speed"] = arrs["wind-speed"] * f
                 if "power-density" in arrs:
@@ -269,7 +253,7 @@ def _stitch(parts: list[pd.DataFrame]) -> tuple[pd.DataFrame, pd.DataFrame]:
     cells = g[_SUM_COLS].sum()
     cells["gwa_ws_max"] = g["gwa_ws_max"].max()
     cells["countries"] = g["iso3"].agg(lambda s: ",".join(sorted(set(s))))
-    # representative pixel: highest passing GWA speed; ties go to the first area in the list
+    # representative pixel: highest passing speed
     rp = allc[allc["n_pass"] > 0].sort_values("rep_ws", ascending=False, kind="stable").groupby("key").first()
     reps = rp[["rep_lat", "rep_lon", "rep_ws", "iso3"]].rename(columns={"rep_lat": "lat", "rep_lon": "lon", "rep_ws": "ws"})
     return cells, reps.reset_index()
@@ -277,14 +261,14 @@ def _stitch(parts: list[pd.DataFrame]) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def screen(store: Store, countries, crit: dict, bbox=None, region="region", persist=False, pop: dict | None = None,
            progress=None, ws_scale=None):
-    """Aggregate passing pixels into 0.25 deg ERA5 cells. Returns (cells_df, reps_df, info)."""
+    # Aggregate passing pixels into ERA5 cells: (cells, reps, info).
     crit = normalise_criteria(crit)
     pop = normalise_population(pop)
     if not crit.get("scale_to"):
-        ws_scale = None  # the grid only applies to criteria that say so (and are hashed into the screening id)
+        ws_scale = None  # grid only for criteria with scale_to
     parts, pop_tables, missing_all, cov = [], [], set(), []
     for i, iso3 in enumerate(countries):
-        # one population grid per area (whole ERA5 cells around its GWA file): memory ~ largest area
+        # one population grid per area
         pgrid = population_grid(store, [iso3], pop, bbox) if pop else None
         land_grid = pgrid if (pop and pop["land_only"]) else None
         part, b, missing = _country_cells(store, iso3, crit, bbox, land_grid, ws_scale)
@@ -296,7 +280,7 @@ def screen(store: Store, countries, crit: dict, bbox=None, region="region", pers
             cov.append((iso3, b))
         if part is not None:
             parts.append(part)
-            if pgrid is not None:  # cells touched by this area's pixels are complete in its grid
+            if pgrid is not None:  # cells of this area are complete in its grid
                 pt = pgrid.cell_table()
                 pop_tables.append(pt[pt["key"].isin(part["key"].unique())])
         if progress:
@@ -336,7 +320,7 @@ def screen(store: Store, countries, crit: dict, bbox=None, region="region", pers
         if pop["min_density"] is not None:
             low = ~(cells["pop_density_per_km2"].fillna(0) >= pop["min_density"])
             cells.loc[low, "excluded"] = EXCLUDED_SPARSE
-    if crit.get("min_share"):  # too little of the cell's land passes: not an ERA5 candidate
+    if crit.get("min_share"):  # too little land passes: not a candidate
         small = (cells["n_pass"] > 0) & (cells["pass_fraction"] < crit["min_share"]) & cells["excluded"].isna()
         cells.loc[small, "excluded"] = EXCLUDED_SMALL
     cand = (cells["n_pass"] > 0) & cells["excluded"].isna()
@@ -392,7 +376,7 @@ def persist_screening(store: Store, sid, region, crit, cells, reps, countries, b
     store.upsert_df("era5_points", pts[~pts["point_id"].isin(existing)])
     store.upsert_df("location_era5_link", pd.DataFrame({"location_id": reps["location_id"], "point_id": reps["cell_id"],
                     "method": "nearest_era5_grid_point", "distance_km": reps["distance_km"]}))
-    # GWA values at the representative pixels, all layers/heights in the register
+    # GWA values at the representative pixels
     rows = []
     files = gwa.available_files(store)
     for f in files.itertuples():

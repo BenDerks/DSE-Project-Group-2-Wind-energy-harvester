@@ -1,10 +1,4 @@
-"""ERA5 ingestion and per-point statistics.
-
-Ingestion skips (point, year) pairs already stored as ok/partial, so re-running continues an interrupted run.
-Statistics are computed from the hourly series converted to each height (not by scaling means). Every row is keyed by
-(analysis_id, point_id, height_m, period) with period 'full' or a season (DJF, MAM, JJA, SON); analysis_id hashes all
-method settings (config.AnalysisConfig.settings_dict), so results of different methods are never mixed.
-"""
+# ERA5 ingestion and per-point statistics.
 from __future__ import annotations
 
 import json
@@ -36,7 +30,7 @@ def expected_hours(year, start, end):
 
 
 def plan_era5(store: Store, point_ids, start, end):
-    """(point_id, year) pairs still to fetch."""
+    # (point_id, year) pairs still to fetch.
     done = store.q("SELECT point_id, year FROM era5_point_years WHERE status IN ('ok','partial')")
     done_set = set(zip(done["point_id"], done["year"]))
     return [(p, y) for p in point_ids for y in years_in_range(start, end) if (p, y) not in done_set]
@@ -67,7 +61,7 @@ def ingest_era5(store: Store, cfg: AppConfig, point_ids, progress=None, confirm=
     else:
         raise ValueError(f"unknown ERA5 backend {e.backend!r}")
     keep = ["time", *[v for v in era5.VAR_CANDIDATES if v in set(e.variables)]]
-    jobs = []  # (year, start, end, points) per 2-degree block; a block covers whole ARCO chunks
+    jobs = []  # one job per year and 2-degree block
     todo_by_year = {}
     for p, y in todo:
         todo_by_year.setdefault(y, []).append(p)
@@ -82,7 +76,7 @@ def ingest_era5(store: Store, cfg: AppConfig, point_ids, progress=None, confirm=
         return era5.with_retries(lambda: backend.fetch(grp, ys, ye), max_retries=e.max_retries)
 
     def store_result(job, res, exc):
-        # called in this thread only: DuckDB and the Parquet tree have a single writer
+        # only this thread writes
         y, _, _, grp = job
         if exc is None:
             try:
@@ -138,7 +132,7 @@ def ingest_era5(store: Store, cfg: AppConfig, point_ids, progress=None, confirm=
 
 
 def _gwa_targets(store, pts):
-    """Synthetic backend only: target 100 m mean = 0.9 x the GWA 100 m mean of the cell (8 m/s without GWA value)."""
+    # Synthetic backend: 100 m mean = 0.9 x GWA 100 m mean (8 m/s default).
     df = store.q("""SELECT l.point_id, AVG(v.value) AS ws FROM location_era5_link l JOIN gwa_point_values v USING(location_id)
                     WHERE v.layer='wind-speed' AND v.height_m=100 GROUP BY l.point_id""")
     d = dict(zip(df["point_id"], df["ws"]))
@@ -154,7 +148,7 @@ def period_mask(times: pd.DatetimeIndex, period: str) -> np.ndarray:
 
 
 def basic_stats(times, v, rho, n_expected, a: AnalysisConfig) -> dict:
-    """Mean speed and power density, percentiles, Weibull fit and low-wind events of one hourly series."""
+    # Mean speed, power density, percentiles, Weibull fit and low-wind events.
     thr = a.low_wind_threshold_m_s
     v = np.asarray(v, float)
     fin = np.isfinite(v)
@@ -184,7 +178,7 @@ def basic_stats(times, v, rho, n_expected, a: AnalysisConfig) -> dict:
 
 
 def analyse_point(raw: pd.DataFrame, heights, a: AnalysisConfig, start, end):
-    """(stats_rows, monthly_rows) of one point; pure function (no I/O). Missing hours become NaN rows."""
+    # (stats_rows, monthly_rows) of one point, no I/O.
     raw = raw.copy()
     raw["time"] = pd.to_datetime(raw["time"])
     full_index = pd.date_range(pd.Timestamp(start), pd.Timestamp(end) + pd.Timedelta(hours=23), freq="1h")
@@ -217,13 +211,13 @@ def analyse_point(raw: pd.DataFrame, heights, a: AnalysisConfig, start, end):
 
 
 def _season_stats(times, v, rho, m, a):
-    """Season statistics: hours outside the season are set to NaN (not removed), so season edges censor events."""
+    # Season statistics; hours outside the season are NaN.
     vm = np.where(m, v, np.nan)
     return basic_stats(times, vm, rho, int(m.sum()), a)
 
 
 def _analyse_task(args):
-    """Worker entry point (top level so it can be pickled): read one point's files and analyse it."""
+    # Worker: read one point's files and analyse it.
     root, pid, heights, a_eff, start, end, variables = args
     raw = read_raw_dir(root, pid, start, end)
     if len(raw) == 0:
@@ -252,15 +246,14 @@ def n_workers(cfg: AppConfig) -> int:
 
 
 def effective_analysis(cfg: AppConfig):
-    """(analysis settings with the period filled in from [era5] when [analysis] has none, start, end)."""
+    # (analysis settings with the period from [era5], start, end).
     a = cfg.analysis
     start, end = a.start or cfg.era5.start, a.end or cfg.era5.end
     return AnalysisConfig(**{**asdict(a), "start": start, "end": end, "shear": a.shear, "density": a.density}), start, end
 
 
 def run_analysis(store: Store, cfg: AppConfig, point_ids=None, progress=None, workers: int | None = None):
-    """Analyse every ingested point (or point_ids). With more than one worker, points are analysed in separate
-    processes (they read Parquet files only) and this process does all DuckDB writes."""
+    # Analyse every ingested point (or point_ids); workers run in separate processes.
     a = cfg.analysis
     a_eff, start, end = effective_analysis(cfg)
     aid = a_eff.analysis_id()
