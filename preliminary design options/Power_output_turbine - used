@@ -13,7 +13,9 @@ df = pd.read_csv("CORRECT_wind_results_2024.csv")
 Designs = generate_designs("HAWT", HAWT_SPACE)
 Design = Designs[0]
 Height = Design["hub_height"]
-wind_speed_hub = df[f"h{Height}_mean_speed_m_s"]
+wind_speed_40 = df[f"h40_mean_speed_m_s"]
+scale = (Height / 40) ** 0.143
+wind_speed_hub = wind_speed_40 * scale
 cp = 0.4
 target_power = 30
 cut_in = 3
@@ -25,7 +27,7 @@ V_pallet = 2.51
 n_panels_per_pallet = 36
 CF = 0.15
 P_solar = 0.44 #kW
-n_pallets = 4 #change this
+n_pallets = 2 #change this
 Solar_volume = V_pallet * n_pallets
 Solar_power = n_pallets * n_panels_per_pallet * 0.44 * CF 
 print(f"Solar volume: {Solar_volume} m^3")
@@ -39,10 +41,10 @@ if Solar_power / (target_power) > solar_fraction:
 
 
 v = np.arange(0.5, 35, 1)
-A = df[f"h{Height}_weibull_A_m_s"].to_numpy()[:, None]
-k = df[f"h{Height}_weibull_k"].to_numpy()[:, None]
+A = df[f"h40_weibull_A_m_s"].to_numpy()[:, None] * scale
+k = df[f"h40_weibull_k"].to_numpy()[:, None]
 probability = np.exp(-((v - 0.5) / A) ** k) - np.exp(-((v + 0.5) / A) ** k)
-power_bins = 0.5 * df[f"h{Height}_mean_air_density_kg_m3"].to_numpy()[:, None] * v ** 3 * cp * (v > cut_in) * (v < cut_out)
+power_bins = 0.5 * df[f"h40_mean_air_density_kg_m3"].to_numpy()[:, None] * v ** 3 * cp * (v > cut_in) * (v < cut_out)
 power_m2 = np.sum(probability * power_bins, axis=1)
 
 
@@ -59,7 +61,7 @@ Sweep_area = Design["rotor_diameter"] ** 2 * np.pi / 4
 power = power_m2 * Sweep_area / 1000
 power_solar = power + Solar_power 
 
-#Stability
+#Stability -
 mean_power = np.mean(power[reference])
 mean_power_solar = np.mean(power_solar[reference])
 
@@ -71,7 +73,7 @@ variability_solar = variability * power / power_solar
 print(f"Variability of power over time for {Diameter}m rotor and {Height}m hub height {np.median(variability):.2f}")
 print(f"Variability of power over time with solar for {Diameter}m rotor and {Height}m hub height {np.median(variability_solar):.2f}")
 
-#Locations achieving target power 
+#Locations achieving target power - not used
 number_of_locations = len(power)
 print(f"Number of locations: {number_of_locations}")
 locations_above_target = np.sum(power >= target_power)
@@ -119,7 +121,6 @@ plt.show()
 #Volume 
 Battery_volume = 16.6 #m3
 Turbine_volume = Calculate_packed_volume(Design)["harvester_volume"] + Battery_volume
-Solar_volume = 2 * 2.51
 Total_volume = Calculate_packed_volume(Design)["harvester_volume"] + Solar_volume + Battery_volume
 
 margin = 0.15
