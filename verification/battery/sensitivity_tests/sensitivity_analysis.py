@@ -455,9 +455,36 @@ def main():
 
             print(f"\nRunning {Parameter}: {Value}")
 
-            Scenario = run_sensitivity_case(
-                Modified_config
-            )
+            try:
+                Scenario = run_sensitivity_case(
+                    Modified_config
+                )
+
+            except RuntimeError as Error:
+
+                # Only classify the known sizing-search failure as an
+                # infeasible scenario. Unexpected runtime errors are raised.
+                if "No passing battery size was found" not in str(Error):
+                    raise
+
+                Failure_reason = str(Error)
+
+                print("\\n" + "-" * 55)
+                print(f"{Parameter}: {Value} {Unit}")
+                print("Conclusion: FAIL - NO FEASIBLE BATTERY SIZE")
+                print(f"Reason: {Failure_reason}")
+
+                Parameter_results.append({
+                    "Value": Value,
+                    "Scenario": None,
+                    "Comparison": {
+                        "Status": "FAIL",
+                        "Failure_reason": Failure_reason
+                    }
+                })
+
+                # Continue with the next sensitivity value.
+                continue
 
             Comparison = compare_results(
                 Baseline,
@@ -495,7 +522,21 @@ def main():
             for Result in Results
         ]
 
-        if "CRITICAL" in Statuses:
+        Failed_values = [
+            Result["Value"]
+            for Result in Results
+            if Result["Comparison"]["Status"] == "FAIL"
+        ]
+
+        if "CRITICAL" in Statuses and Failed_values:
+
+            Conclusion = "CRITICAL AND INFEASIBLE SCENARIO(S) OBSERVED"
+
+        elif Failed_values:
+
+            Conclusion = "INFEASIBLE SCENARIO(S) OBSERVED"
+
+        elif "CRITICAL" in Statuses:
 
             Conclusion = "CRITICAL EFFECT OBSERVED"
 
@@ -508,6 +549,9 @@ def main():
             Conclusion = "NO SIGNIFICANT EFFECT OBSERVED"
 
         print(f"{Parameter}: {Conclusion}")
+
+        if Failed_values:
+            print(f"  Failed test values: {Failed_values}")
 
     print("\nSensitivity analysis completed.")
 
