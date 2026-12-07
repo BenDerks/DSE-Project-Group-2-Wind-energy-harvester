@@ -1,0 +1,223 @@
+
+# ============================================================
+# SIMULATION
+# ============================================================
+[simulation]
+duration_days = 182                   # [days]
+time_step = 30                        # [s]
+# ============================================================
+# LOAD
+# ============================================================
+[load]
+power = 20.0                             # [kW]
+# ============================================================
+# BATTERY SYSTEM
+# General electrical, operational and thermal properties
+# ============================================================
+[battery]
+# Battery operating mode
+#mode = "comparison"
+#technologies = ["LFP", "NFPP", "PBA"]
+mode = "single"
+technologies = ["NFPP"]
+#mode = "comparison"
+#technologies = ["LFP", "PBA"]
+#mode = "comparison"
+#technologies = ["LFP", "NFPP"]
+#mode = "comparison"
+#technologies = ["PBA", "NFPP"]
+
+# Electrical properties
+capacity = 1000.0                        # [kWh]
+max_charge_power = 200                   # [kW]
+max_discharge_power = 30.0   
+dc_bus_voltage = 48.0                 # [V]
+# Initial operating conditions
+initial_soc = 0.80                       # [-]                         # [-]
+# Thermal properties
+initial_temperature = 25.0               # [°C]
+#thermal_capacity =                      # [J/K]
+#thermal_conductance =                   # [W/K]
+# ==========================================================
+# THERMAL ENVIRONMENT
+# ============================================================
+
+[thermal]
+ambient_temperature = 25.0              # [°C]
+cooling_medium = "air"  
+
+#forced air cooling
+heat_transfer_coefficient_air = 30.0   
+
+#water cooling comparison
+heat_transfer_coefficient_water = 500   # [W/(m2·K)]
+
+[requirements]
+autonomy_hours = 50.0                 # [h]
+trigger_autonomy_fraction = 1.0
+
+maximum_cumulative_outage_hours = 43.68 #[h]
+maximum_single_outage_hours = 24.0 #[h]
+
+# ============================================================
+# BATTERY CHEMISTRY: LFP
+# ============================================================
+
+[battery.LFP]
+# Operating limits
+max_soc = 0.95  
+min_soc = 0.15                         # [-]
+DoD = 0.8
+# Electrical properties
+charge_efficiency = 0.922                # [-]
+discharge_efficiency = 0.922             # [-]
+
+# Internal resistance
+initial_internal_resistance = 0.001  # [Ω]
+
+# Resistance growth
+resistance_growth = 1.5             # [-]
+
+# Degradation properties
+cycle_degradation_per_efc = 3.175e-05    # [fraction/EFC]
+calendar_degradation_per_day = 0.000022  # [fraction/day]
+
+# Temperature-dependent degradation
+reference_temperature = 25.0             # [°C]
+calendar_activation_energy = 47500.0     # [J/mol]
+cycle_activation_energy = 34000.0    # [J/mol]   # [J/mol]
+thermal_conductivity_cross_plane = 0.85  # [W/(m·K)]
+
+
+specific_heat_capacity = 800.0       # [J/(kg·K)]
+specific_energy = 0.166              # [kWh/kg]
+module_capacity = 100.0 #[kWh]
+volumetric_energy_density = 150 # [kWh/m3] 
+
+# SOC and DoD ageing
+soc_ageing_coefficient = 2.8575          # [-]
+dod_ageing_coefficient = 4.0253          # [-]
+
+# C-rate ageing
+c_rate_ageing_coefficient = 0.0630       # [model-dependent]
+# Thermal properties
+effective_heat_transfer_area_air = 2.88    # [m2/module]
+effective_heat_transfer_area_water = 0.96  # [m2/module]
+
+# ============================================================
+# BATTERY CHEMISTRY: NFPP
+# ============================================================
+
+[battery.NFPP]
+
+# Operating limits
+max_soc = 0.95   
+min_soc = 0.15                         # [-]
+Dod = 0.8
+# Electrical properties
+charge_efficiency = 0.938                # [-]
+discharge_efficiency = 0.938             # [-]
+
+# Internal resistance
+initial_internal_resistance = 0.0045  # [Ω]
+  # [Ω]
+
+# Resistance growth
+resistance_growth = 1.7              # [-]              # [-]
+
+# Degradation properties
+cycle_degradation_per_efc = 7.283e-05    # [fraction/EFC]
+calendar_degradation_per_day = 0.000055  # [fraction/day]
+
+# Temperature-dependent degradation
+reference_temperature = 25.0             # [°C]
+calendar_activation_energy = 59500.0     # [J/mol]
+cycle_activation_energy = 31500.0   # [J/mol]
+# thermal_conductivity_cross_plane = None  # [W/(m·K)]
+
+specific_heat_capacity = 900.0       # [J/(kg·K)]
+specific_energy = 0.08 # [kWh/kg]
+module_capacity = 100.0 #[kWh]
+volumetric_energy_density = 56  # [kWh/m3]
+#NO RELIABLE INFORMATION FOUND
+# #SOC and DoD ageing
+# soc_ageing_coefficient = None
+# dod_ageing_coefficient = None
+# Thermal properties
+effective_heat_transfer_area_air = 5.56    # [m2/module]
+effective_heat_transfer_area_water = 1.85  # [m2/module]
+# # #C-rate ageing
+# c_rate_ageing_coefficient = None
+
+
+
+# ============================================================
+# BATTERY CHEMISTRY: PBA
+# ============================================================
+
+[battery.PBA]
+
+# Operating limits
+max_soc = 0.90                           # [-]
+min_soc = 0.10                         # [-]
+Dod = 0.8 
+# Electrical properties
+charge_efficiency = 0.943                # [-]
+discharge_efficiency = 0.943             # [-]
+
+#internal resistance
+initial_internal_resistance = 0.0025  # [Ω]
+
+# Resistance growth
+resistance_growth = 2.5             # [-]
+             # [-]
+
+# Degradation properties
+cycle_degradation_per_efc = 0.00016667   # [fraction/EFC]
+calendar_degradation_per_day = 0.000080  # [fraction/day]
+
+# Temperature-dependent degradation
+reference_temperature = 25.0             # [°C] Provisional assumption
+cycle_activation_energy = 31000.0    # [J/mol]
+calendar_activation_energy = 59500.0  # [J/mol]
+# thermal_conductivity_cross_plane = None  # [W/(m·K)
+
+
+specific_heat_capacity = 900.0       # [J/(kg·K)]
+specific_energy = 0.08
+module_capacity = 100.0 #[kWh]
+volumetric_energy_density = 100  # [kWh/m3]
+
+# #SOC and DoD ageing
+# soc_ageing_coefficient = None
+# dod_ageing_coefficient = None
+
+# #C-rate ageing
+# c_rate_ageing_coefficient = None
+
+
+# ============================================================
+# INPUT DATA
+# ============================================================
+
+[input]
+
+time_series_file = "inputs/data/Delft_kite_power_2024_1s.csv"
+generation_mode = "wind_solar"  # "wind", "solar", "wind_solar"
+
+# wind_time_series_file = "inputs/data/e5_513_0979_kite_power_2024_1s.csv"
+# solar_time_series_file = "inputs/data/e5_513_0979_solar_power_2024_1s.csv"
+#worst 25% gone WRONG WAY AROUND DUE TO NAMING MISTAKE
+wind_time_series_file = "inputs/data/worst_solar_25%.csv"
+solar_time_series_file = "inputs/data/worst_wind_25%.csv"
+#worst Phyllipines
+# wind_time_series_file = "inputs/data/worst_kite_power_2024.csv"
+# solar_time_series_file = "inputs/data/worst_solar_power_cell_2024.csv"
+# ============================================================
+# ANALYSIS OPTIONS
+# ============================================================
+
+[analysis]
+
+run_autonomy_test = true
+run_power_balance_validation = true
