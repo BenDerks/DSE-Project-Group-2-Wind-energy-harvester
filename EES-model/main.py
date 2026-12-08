@@ -113,11 +113,11 @@ def run_simulation(Config, Data_iterator, Battery_config, Technology):
             "maximum_single_outage_hours", 24.0
         ),
         Maximum_cumulative_outage_hours=Config["requirements"].get(
-            "maximum_cumulative_outage_hours", 44.0
+            "maximum_cumulative_outage_hours", 43.68
         ),
         Minimum_final_SOC=Battery_config["min_soc"]
     )
-
+4
     Required_capacity = Sizing_results["Required_capacity"]
     Number_of_modules = Time_series_sizing_results["Module_count"]
     Module_capacity = Battery_config["module_capacity"]

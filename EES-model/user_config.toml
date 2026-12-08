@@ -3,8 +3,8 @@
 # SIMULATION
 # ============================================================
 [simulation]
-duration_days = 182                   # [days]
-time_step = 30                        # [s]
+duration_days = 182                  # [days]
+time_step = 10                        # [s]
 # ============================================================
 # LOAD
 # ============================================================
@@ -56,7 +56,7 @@ heat_transfer_coefficient_water = 500   # [W/(m2·K)]
 autonomy_hours = 50.0                 # [h]
 trigger_autonomy_fraction = 1.0
 
-maximum_cumulative_outage_hours = 43.68 #[h]
+maximum_cumulative_outage_hours = 43.68 #[h] 99% requirement 
 maximum_single_outage_hours = 24.0 #[h]
 
 # ============================================================
