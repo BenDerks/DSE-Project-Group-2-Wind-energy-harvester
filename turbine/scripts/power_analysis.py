@@ -20,3 +20,13 @@ def wind_power_density(rho, wind_speed, cp):
         Power density [W/m^2]
     """
     return 0.5 * rho * wind_speed**3 * cp
+
+def calculate_weibull_probability(v, A, k):
+    """
+    Calculate the probability of wind speeds falling
+    within each wind-speed bin.
+    """
+    return (
+        np.exp(-((v - 0.5) / A) ** k)
+        - np.exp(-((v + 0.5) / A) ** k)
+    )
