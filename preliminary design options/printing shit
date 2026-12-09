@@ -1,0 +1,13 @@
+from design_options.turbine_options import HAWT_SPACE
+from analysis.generate_designs import generate_designs
+from analysis.packed_volume import Calculate_packed_volume
+
+
+Designs = generate_designs("HAWT", HAWT_SPACE)
+Design = Designs[0]
+Battery_volume = 16.6 #m3
+
+print(f"breakdown {Calculate_packed_volume(Design)["volume_breakdown"]}") 
+    
+Turbine_volume = Calculate_packed_volume(Design)["harvester_volume"] + Battery_volume
+print(f"tubrine volume", Turbine_volume)

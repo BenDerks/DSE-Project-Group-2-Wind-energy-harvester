@@ -76,7 +76,7 @@ print("Swept area:", swept_area)
 
 
 rated_wind_speed = 9.5
-rated_power = 0.5*air_density*swept_area*Cp*rated_wind_speed**3
+rated_power = 50000
 print("Rated power [kW]:", rated_power / 1000)
 
 power = np.minimum(power,rated_power)

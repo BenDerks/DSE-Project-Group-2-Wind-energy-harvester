@@ -17,6 +17,8 @@ Packing_efficiency = 0.80
 Usable_volume = Container_volume * Packing_efficiency   # m^3
 Max_payload = 28130             # kg
 
+
+
 #
 #2. Shared system transport inventory
 
