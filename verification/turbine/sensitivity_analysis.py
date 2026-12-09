@@ -25,22 +25,22 @@ OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 BASE_DESIGN = {
     "architecture": "HAWT",
-    "rotor_diameter": 20.0,
+    "rotor_diameter": 21.0,
     "hub_height": 40,
     "tip_speed_ratio": 7,
     "blade_count": 3,
 }
-BASE_KWARGS = dict(cp=0.45, cut_in=3.0, cut_out=25.0, n_pallets=3, solar_cf=0.15)
+BASE_KWARGS = dict(cp=0.4, cut_in=3.0, cut_out=25.0, n_pallets=3, solar_cf=0.15)
 
 
 def main():
-    df = pd.read_csv(ROOT / "wind_results_2024.csv")
+    df = pd.read_csv(ROOT / "wind_results_2024_all_cells.csv")
     base = run_model(df, BASE_DESIGN, **BASE_KWARGS)
 
     # +/- 10% One-at-a-Time perturbations (integer step for discrete solar pallets)
     perturbations = [
-        ("Rotor Diameter D (20 m)",      dict(rotor_diameter=18.0), {}, dict(rotor_diameter=22.0), {}),
-        ("Power Coefficient Cp (0.40)",  {}, dict(cp=0.36),            {}, dict(cp=0.44)),
+        ("Rotor Diameter D (21 m)",      dict(rotor_diameter=18.9), {}, dict(rotor_diameter=24.2), {}),
+        ("Power Coefficient Cp (0.4)",  {}, dict(cp=0.36),          {}, dict(cp=0.44)),
         ("Solar Pallets n (3 pallets)",  {}, dict(n_pallets=2),        {}, dict(n_pallets=4)),
         ("Solar Capacity Factor (0.15)", {}, dict(solar_cf=0.135),     {}, dict(solar_cf=0.165)),
         ("Cut-in Speed v_in (3.0 m/s)",  {}, dict(cut_in=2.7),         {}, dict(cut_in=3.3)),

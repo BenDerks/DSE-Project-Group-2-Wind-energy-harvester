@@ -19,11 +19,11 @@ from turbine.design_options.turbine_options import HAWT_SPACE
 from turbine.model import run_model
  
 ROOT = Path(__file__).resolve().parents[2]
-CSV = ROOT / "wind_results_2024.csv"
+CSV = ROOT / "wind_results_2024_all_cells.csv"
 FIG_DIR = Path(__file__).resolve().parents[1] / "figures"
  
 # ---- inputs -----------------------------------------------------------------------------
-CP = 0.45
+CP = 0.4
 TARGET_POWER = 30          # kW
 CUT_IN, CUT_OUT = 3, 25    # m/s
 REFERENCE_SPEED = 6        # m/s

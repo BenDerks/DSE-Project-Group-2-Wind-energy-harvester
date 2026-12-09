@@ -6,11 +6,11 @@ from turbine.wind_energy import bin_probability, power_density_bins, downtime_ho
 V_BINS = np.arange(0.5, 35, 1.0)
  
  
-def run_model(df, design, cp=0.45, cut_in=3.0, cut_out=25.0, target_power=30.0,
+def run_model(df, design, cp=0.4, cut_in=3.0, cut_out=25.0, target_power=30.0,
               ref_speed=6.0, ref_band=0.5,
               n_pallets=3, panels_per_pallet=36, panel_kw=0.44, solar_cf=0.15,
               pallet_volume=2.51, solar_fraction_limit=0.33,
-              battery_volume=16.6, container_volume=67.7, margin=0.15,
+              battery_volume=14.1, container_volume=67.7, margin=0.15,
               harvester_volume=None, v=V_BINS):
     height = design["hub_height"]
     diameter = design["rotor_diameter"]

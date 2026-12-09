@@ -48,9 +48,9 @@ def main():
     ax.plot(v, p_ideal_3reg, color="#e66101", ls="--", lw=1.8,
             label="three-region reference (idealised, rated-capped)")
     ax.plot(v, p_commercial, color="#2166ac", ls="-", lw=1.8,
-            label="Endurance E-3120 datasheet (35 kW commercial)")
+            label="Endurance E-3120 datasheet (50 kW commercial)")
     ax.plot(v, p_model, color="#1b9e77", ls="-", lw=1.8,
-            label="turbine model (uncapped $v^3$, $C_p = 0.45$)")
+            label="turbine model (uncapped $v^3$, $C_p = 0.4$)")
     ax.plot(v, p_betz_kw, color="#d6604d", ls="--", lw=1.5,
             label="Betz limit (shaded: not reachable)")
 

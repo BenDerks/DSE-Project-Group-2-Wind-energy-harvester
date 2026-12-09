@@ -5,7 +5,7 @@ from scipy.special import gamma
  
 from turbine.wind_energy import bin_probability, power_density_bins, downtime_hours
  
-RHO, CP = 1.225, 0.4
+RHO, CP = 1.225, 0.45
 FINE_V = np.arange(0.05, 80, 0.1)
  
  

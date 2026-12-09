@@ -2,7 +2,7 @@ from itertools import permutations
 import math
 
 
-# 1. Standard 20 ft shipping container
+# 1. Standard 40 ft shipping container
 
 Container_length = 12.9       # m
 Container_width = 2.44        # m

@@ -1,7 +1,8 @@
 
 import numpy as np
 import pytest
-
+from scipy.special import gamma
+from scipy.stats import weibull_min
 from turbine.scripts.power_analysis import calculate_weibull_probability
 
 
@@ -92,8 +93,7 @@ def test_probability_has_a_peak():
     assert probability[0, peak_index] == np.max(probability)
     assert 0 < peak_index < len(v) - 1
 
-from scipy.special import gamma
-from scipy.stats import weibull_min
+
 
 @pytest.mark.parametrize("A,k", [(6, 1.5), (8, 2.0), (10, 2.5)])
 def test_matches_scipy_cdf_difference(A, k):

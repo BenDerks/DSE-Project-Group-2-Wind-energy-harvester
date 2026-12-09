@@ -7,13 +7,13 @@ from turbine.analysis.solar import solar_sizing
 from turbine.analysis.packed_volume import Calculate_packed_volume
 
 
-df = pd.read_csv("wind_results_2024.csv")
+df = pd.read_csv("wind_results_2024_all_cells.csv")
 
 Designs = generate_designs("HAWT", HAWT_SPACE)
 Design = Designs[0]
 Height = Design["hub_height"]
 wind_speed_hub = df[f"h{Height}_mean_speed_m_s"]
-cp = 0.45
+cp = 0.4
 target_power = 30
 cut_in = 3
 cut_out = 25
@@ -24,7 +24,7 @@ V_pallet = 2.51
 n_panels_per_pallet = 36
 CF = 0.15
 P_solar = 0.44 #kW
-n_pallets = 4 #change this
+n_pallets = 3 #change this
 Solar_volume = V_pallet * n_pallets
 Solar_power = n_pallets * n_panels_per_pallet * 0.44 * CF 
 print(f"Solar volume: {Solar_volume} m^3")
@@ -116,7 +116,7 @@ plt.show()
 
 
 #Volume 
-Battery_volume = 16.6 #m3
+Battery_volume = 14.1 #m3
 Turbine_volume = Calculate_packed_volume(Design)["harvester_volume"] + Battery_volume
 Solar_volume =  n_pallets * V_pallet
 Total_volume = Calculate_packed_volume(Design)["harvester_volume"] + Solar_volume + Battery_volume
