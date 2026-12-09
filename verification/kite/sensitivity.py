@@ -10,10 +10,14 @@ design depends on most. Each range and its source are listed in SENSITIVITY belo
     python verification/kite/sensitivity.py                 figure and table
     python verification/kite/sensitivity.py --workers 4     number of parallel processes
     python verification/kite/sensitivity.py --fresh         ignore cached results
+    python verification/kite/sensitivity.py --redraw        only redraw from sensitivity.csv
 
 OUTPUT (verification/kite/outputs/)
     9_sensitivity.png    the figure (as the other verification figures)
     9_sensitivity.pdf    the same figure for the report (vector, 6.3 in wide)
+    9_sensitivity_half.png/.pdf  compact version for half the text width (3.1 in), to place
+                         next to 7_products_half in the report; the design note is left out
+                         (put it in the caption)
     sensitivity.csv      baseline, low and high value, kite area and change per parameter
 
 Results are cached with the design studies (kite/outputs/kite_cache.pkl), so a second run only
@@ -62,6 +66,9 @@ SENSITIVITY = [
     ('sigma',  5.6e8, 8.4e8, 'Tether allowable stress',          'GPa',   1e9),
 ]
 C_LOW, C_HIGH = '#9ecae1', '#2b6cb0'
+# Short labels for the half-width figure (fig_sensitivity_half)
+SHORT = dict(w='Kite mass', CLo='Lift coef.', CDko='Drag coef.', vmin='Min. reeling speed',
+             vmax='Max. reeling speed', beta_o='Elevation angle', sigma='Tether stress')
 
 
 def selected_case(**params):
@@ -153,11 +160,69 @@ def fig_sensitivity(t, res):
     return fig
 
 
+def fig_sensitivity_half(t):
+    """
+    Compact tornado chart for half the text width (3.1 in x 2.9 in): same content as
+    fig_sensitivity(), but with shorter labels and no design note, so it can be placed next to
+    7_products_half. Fonts are 7-8 pt at the printed size.
+    """
+    t = t.assign(effect=t[['change_low_pct', 'change_high_pct']].abs().max(axis=1))
+    t = t.sort_values('effect').reset_index(drop=True)
+    n = len(t)
+    fig, ax = plt.subplots(figsize=(3.1, 2.9))
+    y = np.arange(n)
+    h = 0.38
+    ax.barh(y + h / 2, t['change_low_pct'], h, color=C_LOW, label='low value')
+    ax.barh(y - h / 2, t['change_high_pct'], h, color=C_HIGH, label='high value')
+
+    lim = np.nanmax(np.abs(t[['change_low_pct', 'change_high_pct']].to_numpy()))
+    pad = 0.02 * lim
+    for yi, r in t.iterrows():
+        for dy, val, d in ((h / 2, r['low'], r['change_low_pct']), (-h / 2, r['high'], r['change_high_pct'])):
+            if not np.isfinite(d):
+                ax.text(pad, yi + dy, f'{_fmt(val)}: n.f.', va='center', ha='left', fontsize=7)
+                continue
+            ax.text(d + (pad if d >= 0 else -pad), yi + dy, _fmt(val), va='center',
+                    ha='left' if d >= 0 else 'right', fontsize=7)
+    labels = [f"{SHORT.get(r['parameter'], r['label'])} ({_fmt(r['baseline'])}{_unit(r['unit'])})"
+              for _, r in t.iterrows()]
+    ax.set_yticks(y, labels, fontsize=7.5)
+    ax.axvline(0, color='#555555', lw=0.7)
+    ax.set_xlim(-1.35 * lim, 1.35 * lim)
+    ax.set_ylim(-0.7, n - 0.3)
+    ax.tick_params(axis='x', labelsize=7)
+    ax.tick_params(axis='y', length=0)
+    ax.set_xlabel('change in kite area [%]', fontsize=8)
+    ax.grid(axis='x', color='#e5e5e5', lw=0.6)
+    ax.set_axisbelow(True)
+    for s in ('top', 'right'):
+        ax.spines[s].set_visible(False)
+    ax.legend(frameon=False, fontsize=7, loc='lower center', bbox_to_anchor=(0.5, 1.0),
+              ncol=2, handlelength=1.2, borderaxespad=0.2)
+    fig.tight_layout(pad=0.2)
+    return fig
+
+
+def _save_half(t):
+    fig = fig_sensitivity_half(t)
+    for ext in ('png', 'pdf'):
+        fig.savefig(OUT / f'9_sensitivity_half.{ext}', dpi=300, bbox_inches='tight')
+    plt.close(fig)
+    print(f'saved {OUT / "9_sensitivity_half.png"} and .pdf')
+
+
 def main():
     parser = argparse.ArgumentParser(description='Sensitivity of the kite sizing')
     parser.add_argument('--workers', type=int, default=WORKERS, help='parallel processes')
     parser.add_argument('--fresh', action='store_true', help='ignore the cache and recompute')
+    parser.add_argument('--redraw', action='store_true',
+                        help='only redraw the half-width figure from sensitivity.csv')
     args = parser.parse_args()
+
+    if args.redraw:
+        t = pd.read_csv(OUT / 'sensitivity.csv')
+        _save_half(t.assign(unit=t['unit'].fillna('')))
+        return
 
     df = da.assign_classes(da.load_data())
     dist = da.class_distributions(df)
@@ -171,6 +236,7 @@ def main():
     for ext in ('png', 'pdf'):
         fig.savefig(OUT / f'9_sensitivity.{ext}', dpi=300, bbox_inches='tight')
     plt.close(fig)
+    _save_half(t)
     print(t[['parameter', 'low', 'high', 'change_low_pct', 'change_high_pct']].round(1).to_string(index=False))
     print(f'saved {OUT / "9_sensitivity.png"}, .pdf and sensitivity.csv')
 

@@ -16,6 +16,9 @@ FIGURES
     5_awespa.png                   S5  AWESPA vs kite model: (a) reel-out and reel-in force,
                                        (b) reel-out, reel-in and cycle power
     7_products_falcon_skysails.png S3 + S4 in one graph
+    7_products_half.png/.pdf       the same, compact for half the text width (3.1 in), to place
+                                   next to 9_sensitivity_half in the report (reference heights
+                                   go in the caption)
     8_falcon_reel_in_sensitivity.png  S3  Falcon cycle power at rated wind against the reel-in
                                        depower (sensitivity, not a test)
     9_sensitivity.png/.pdf         kite area of the selected design against the model parameters
@@ -407,10 +410,44 @@ def fig_products(r):
     _save(fig, '7_products_falcon_skysails.png')
 
 
+def fig_products_half(r):
+    """
+    Compact version of fig_products() for half the text width (3.1 in x 2.9 in), to place next
+    to 9_sensitivity_half. Shorter legend labels; the reference heights of the wind speed go
+    in the caption. Saved as png and pdf.
+    """
+    s3, s4, w = r['S3'], r['S4'], r['S4']['windtest']
+    meas = w[w['kind'] == 'measured']
+    fal = np.where((s3['model'] <= 0) & (s3['v'] > 10), np.nan, s3['model'])   # past cut-out: no line
+    k = int(np.flatnonzero(np.isfinite(fal))[-1])
+    fig, ax = plt.subplots(figsize=(3.1, 2.9))
+    ax.plot(s3['v'], s3['published'] / 1e3, color=C[0], lw=1.4, label='Falcon, brochure')
+    ax.plot(s3['v'], fal / 1e3, color=C[0], lw=1.4, ls=(0, (4, 2)), label='model, Falcon inputs')
+    ax.plot(meas['v_ref_m_s'], meas['P_cycle_kW'], 'o', ms=3.5, color=C[1], mec='white', mew=0.7,
+            label='PN-14, measured')
+    ax.plot(s4['v'], s4['model'] / 1e3, color=C[1], lw=1.4, ls=(0, (4, 2)), label='model, PN-14 inputs')
+    ax.plot([s3['v'][k]], [fal[k] / 1e3], 'x', ms=4.5, color=C[0], mew=1.2)
+    ax.annotate('model cut-out', (s3['v'][k], fal[k] / 1e3), xytext=(0, -10), textcoords='offset points',
+                ha='center', fontsize=7, color=TXT2)
+    ax.set_xlim(0, 26)
+    ax.set_ylim(0, 150)
+    ax.set_xlabel('wind speed [m/s]', fontsize=8)
+    ax.set_ylabel('electrical cycle power [kW]', fontsize=8)
+    ax.tick_params(labelsize=7)
+    ax.legend(loc='lower right', fontsize=7, handlelength=2.2)
+    _style(ax)
+    fig.tight_layout(pad=0.2)
+    OUT.mkdir(parents=True, exist_ok=True)
+    for ext in ('png', 'pdf'):
+        fig.savefig(OUT / f'7_products_half.{ext}', dpi=300, bbox_inches='tight')
+    plt.close(fig)
+    print('saved', OUT / '7_products_half.png', 'and .pdf')
+
+
 def main():
     r = compute()
     for f in (fig_overview, fig_three_regime, fig_vdv2019, fig_falcon, fig_skysails, fig_awespa,
-              fig_products, fig_falcon_reel_in):
+              fig_products, fig_products_half, fig_falcon_reel_in):
         f(r)
 
 
