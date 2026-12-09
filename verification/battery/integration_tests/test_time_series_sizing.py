@@ -4,7 +4,7 @@ import pytest
 import pandas as pd
 
 Project_Root = Path(__file__).resolve().parents[3]
-Project_Model_Path = Project_Root / "EES-model"
+Project_Model_Path = Project_Root / "battery"
 
 if str(Project_Model_Path) not in sys.path:
     sys.path.insert(0, str(Project_Model_Path))

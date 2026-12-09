@@ -7,7 +7,7 @@ Run from the project root:
     python -m pytest verification/battery/unit_tests/test_battery_discharging.py -v
 
 The tests exercise the existing update_battery() function. They do not modify
-EES-model/models/battery.py.
+battery/models/battery.py.
 """
 
 import sys
@@ -15,17 +15,17 @@ from pathlib import Path
 
 import pytest
 
-# Find the project root by locating the EES-model directory above this file.
+# Find the project root by locating the battery directory above this file.
 # This avoids relying on a fixed number of parent directories.
 PROJECT_ROOT = next(
     (parent for parent in Path(__file__).resolve().parents
-     if (parent / "EES-model").is_dir()),
+     if (parent / "battery" / "main.py").is_file()),
     None,
 )
 if PROJECT_ROOT is None:
-    raise RuntimeError("Could not find the project root containing EES-model/")
+    raise RuntimeError("Could not find the project root containing battery/")
 
-EES_MODEL_PATH = PROJECT_ROOT / "EES-model"
+EES_MODEL_PATH = PROJECT_ROOT / "battery"
 
 if str(EES_MODEL_PATH) not in sys.path:
     sys.path.insert(0, str(EES_MODEL_PATH))

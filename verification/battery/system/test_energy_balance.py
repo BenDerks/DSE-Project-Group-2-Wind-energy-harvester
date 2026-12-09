@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-EES_MODEL_PATH = PROJECT_ROOT / "EES-model"
+EES_MODEL_PATH = PROJECT_ROOT / "battery"
 if str(EES_MODEL_PATH) not in sys.path:
     sys.path.insert(0, str(EES_MODEL_PATH))
 

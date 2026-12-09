@@ -97,7 +97,7 @@ def simulate_candidate(csv_path, Config, Battery, Module_count, Chunk_size):
 def main():
     Parser = argparse.ArgumentParser(description=__doc__)
     Parser.add_argument("--input", required=True, help="Saved simulation results CSV")
-    Parser.add_argument("--config", default="EES-model/user_config.toml")
+    Parser.add_argument("--config", default="battery/user_config.toml")
     Parser.add_argument("--chunk-size", type=int, default=100_000)
     Args = Parser.parse_args()
 

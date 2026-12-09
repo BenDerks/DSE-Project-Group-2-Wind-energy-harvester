@@ -8,7 +8,7 @@ Run from the project root:
     python -m pytest verification/battery/unit_tests/test_battery_degradation.py -v
 
 These tests verify the existing degradation calculations in
-EES-model/models/battery.py. They do not modify the model.
+battery/models/battery.py. They do not modify the model.
 """
 
 import sys
@@ -16,9 +16,9 @@ from pathlib import Path
 
 import pytest
 
-# Add EES-model to the Python import path.
+# Add battery to the Python import path.
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-EES_MODEL_PATH = PROJECT_ROOT / "EES-model"
+EES_MODEL_PATH = PROJECT_ROOT / "battery"
 if str(EES_MODEL_PATH) not in sys.path:
     sys.path.insert(0, str(EES_MODEL_PATH))
 

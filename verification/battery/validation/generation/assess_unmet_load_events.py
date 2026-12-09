@@ -6,10 +6,10 @@ across CSV chunk boundaries.
 
 Example from the DSE project root:
     python .\\verification\\battery\\validation\\generation\\assess_unmet_load_events.py \\
-        --input .\\EES-model\\outputs\\simulation_results_NFPP.csv \\
+        --input .\\battery\\outputs\\simulation_results_NFPP.csv \\
         --time-step 30 --max-event-hours 24 --max-total-hours 44
 
-Example from the EES-model directory:
+Example from the battery directory:
     python ..\\verification\\battery\\validation\\generation\\assess_unmet_load_events.py \\
         --input outputs\\simulation_results_NFPP.csv \\
         --time-step 30 --max-event-hours 24 --max-total-hours 44

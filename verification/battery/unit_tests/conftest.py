@@ -8,18 +8,18 @@ PROJECT_ROOT = next(
     (
         parent
         for parent in Path(__file__).resolve().parents
-        if (parent / "EES-model").is_dir()
+        if (parent / "battery" / "main.py").is_file()
     ),
     None,
 )
 
 if PROJECT_ROOT is None:
     raise RuntimeError(
-        "Could not find EES-model/. Place this unit_tests folder inside "
+        "Could not find battery/. Place this unit_tests folder inside "
         "the project's verification/battery/ directory."
     )
 
-EES_MODEL_PATH = PROJECT_ROOT / "EES-model"
+EES_MODEL_PATH = PROJECT_ROOT / "battery"
 
 if str(EES_MODEL_PATH) not in sys.path:
     sys.path.insert(0, str(EES_MODEL_PATH))

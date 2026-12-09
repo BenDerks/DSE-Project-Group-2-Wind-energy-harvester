@@ -3,7 +3,7 @@
 This script checks data quality and internal consistency. It does NOT establish
 that the underlying physical wind/solar generation model is valid.
 
-Example (run from the EES-model directory):
+Example (run from the battery directory):
     python ..\\verification\\battery\\validation\\generation\\analyse_generation_profile.py \\
         --input outputs\\simulation_results_NFPP.csv --time-step 30
 """

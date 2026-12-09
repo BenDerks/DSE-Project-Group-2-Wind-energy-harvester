@@ -5,7 +5,7 @@ estimates the energy that would need to be supplied by storage while
 instantaneous generation is below the specified load. It does not simulate
 battery SOC, charging limits, or power losses.
 
-Example (run from the EES-model directory):
+Example (run from the battery directory):
     python ..\\verification\\battery\\validation\\generation\\assess_low_generation_periods.py \\
         --input outputs\\simulation_results_NFPP.csv --time-step 30 --load-power 20
 """

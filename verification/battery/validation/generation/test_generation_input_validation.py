@@ -6,7 +6,7 @@ synthetic CSV files with known values. They check the processing of generation
 profiles; they do NOT validate the physical accuracy of the upstream wind or
 solar generation model.
 
-Run from the EES-model project root:
+Run from the battery project root:
     python -m pytest validation/generation/test_generation_input_validation.py -v
 """
 
@@ -19,7 +19,7 @@ import inputs.time_series_input as time_series_input
 @pytest.fixture
 def project_root(tmp_path, monkeypatch):
     """Create an isolated miniature project and point the loader to it."""
-    Root = tmp_path / "EES-model"
+    Root = tmp_path / "battery"
     Inputs_dir = Root / "inputs"
     Data_dir = Inputs_dir / "data"
     Data_dir.mkdir(parents=True)

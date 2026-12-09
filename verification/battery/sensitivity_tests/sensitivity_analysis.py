@@ -16,20 +16,20 @@ Script_path = Path(__file__).resolve()
 
 Project_root = Script_path.parents[3]
 
-# EES-model is located inside the GitHub repository
+# battery is located inside the GitHub repository
 if not (Project_root / "main.py").exists():
 
-    Project_root = Project_root / "EES-model"
+    Project_root = Project_root / "battery"
 
 if not (Project_root / "main.py").exists():
     raise FileNotFoundError(
-        "Could not locate EES-model/main.py"
+        "Could not locate battery/main.py"
     )
 
 if str(Project_root) not in sys.path:
     sys.path.insert(0, str(Project_root))
 
-# Run from the EES-model directory
+# Run from the battery directory
 os.chdir(Project_root)
 # ------------------------------------------------------------
 # PROJECT IMPORTS

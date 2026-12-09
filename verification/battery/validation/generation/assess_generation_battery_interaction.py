@@ -6,11 +6,11 @@ power-balance and battery-state equations used by the EES model.
 
 Example from the DSE project root:
     python .\\verification\\battery\\validation\\generation\\assess_generation_battery_interaction.py \\
-        --input .\\EES-model\\outputs\\simulation_results_NFPP.csv \\
+        --input .\\battery\\outputs\\simulation_results_NFPP.csv \\
         --time-step 30 --charge-efficiency 0.938 --discharge-efficiency 0.938 \\
         --initial-soc 0.80 --min-soc 0.15 --max-soc 0.95
 
-Example from the EES-model directory:
+Example from the battery directory:
     python ..\\verification\\battery\\validation\\generation\\assess_generation_battery_interaction.py \\
         --input outputs\\simulation_results_NFPP.csv \\
         --time-step 30 --charge-efficiency 0.938 --discharge-efficiency 0.938 \\
