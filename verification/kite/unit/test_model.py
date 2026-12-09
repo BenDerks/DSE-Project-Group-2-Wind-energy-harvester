@@ -187,3 +187,28 @@ def test_reel_in_force_grid_wide_enough():
     op = km.operating_point(24.75, 19.75, g, 8200.0, p)
     assert op['Fi'] < max(NUM['fi_ratios']) * 8200.0
     assert op['ti'] < 0.5 * g['dl'] / P['vmin']          # reels in well above the minimum speed
+
+
+def test_reel_in_force_refined_between_trial_forces():
+    """
+    The reel-in force is refined between the trial forces (NUM['fi_refine']): never less cycle
+    power than the grid alone, and a force between the grid values when that is better
+    (TU Delft V3.25 kite, AWESPA set-up, 14.85 m/s: the grid alone gives 0.3 F_max).
+    """
+    from math import pi
+    from kite.model.numerics import NUM
+    p = dict(P, CLo=0.63, CDko=0.14, CLi=0.4, CDki=0.12, rho_t=724.0, beta_o=30.0, phi_o=11.5,
+             chi_o=93.0, Fi_min=750.0, vmax=10.0, P_gen_max=40e3, w=19.0 / 19.75)
+    g = km.geometry(160 * sin(radians(30)), 475 * sin(radians(30)), 8200.0, p)
+    g.update(dt=0.006, mt=pi / 4 * 0.006**2 * 724 * g['rbar'])
+    refined = km.operating_point(14.85, 19.75, g, 8200.0, p)
+    saved = NUM['fi_refine']
+    try:
+        NUM['fi_refine'] = 0
+        grid = km.operating_point(14.85, 19.75, g, 8200.0, p)
+    finally:
+        NUM['fi_refine'] = saved
+    trial = {max(r * 8200.0, p['Fi_min']) for r in NUM['fi_ratios']}
+    assert refined['Pc'] >= grid['Pc']
+    assert grid['Fi'] in trial
+    assert min(abs(refined['Fi'] - f) for f in trial) > 1.0

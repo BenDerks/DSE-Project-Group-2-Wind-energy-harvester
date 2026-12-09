@@ -1,0 +1,57 @@
+# All continents except Europe and North America (Mexico, Central America and the Caribbean are
+# included), REAL GWA 4 + REAL ERA5 (ECMWF ARCO Zarr), year 2024. Water and sparsely inhabited cells
+# are excluded with the JRC GHS-POP / GHS-LAND grids.
+#
+# GWA comes from the DTU global layer (the country API must not be used for bulk downloads), cut into
+# one file per Natural Earth area by `extract-gwa`.
+# Needs CDSAPI_KEY in .env (or env var / ~/.cdsapirc). Never put the key in this file.
+db_path = "UNTRACKED/data/world_2024"
+
+[region]
+name = "World excl. Europe and North America (inhabited land)"
+countries = []                            # [] = every area cut by extract-gwa
+boundaries = "raw/boundaries/ne_10m_admin_0_countries.zip"   # Natural Earth admin-0 1:10m (public domain)
+continents = ["Africa", "Asia", "South America", "Oceania", "Seven seas (open ocean)"]
+subregions = ["Central America", "Caribbean"]                # includes Mexico
+include_overseas_parts = true             # e.g. French Guiana, Reunion; never Russia
+
+[gwa]
+global_raster_dir = "raw/gwa_global"      # wind_speed_cog_100m.tif from DTU Data (14.1 GB)
+
+[screening]
+gwa_height_m = 100
+min_mean_speed_m_s = 6.0
+min_windy_share = 0.25                    # at least 25 % of a cell's land must reach 6 m/s in the GWA
+gwa_scale_to_height_m = 40                # screen at 40 m: GWA 100 m x (ERA5 40 m / 100 m mean speed of the cell)
+land_only = true
+min_population_density_per_km2 = 1.0
+population_raster = "raw/population/GHS_POP_E2025_GLOBE_R2023A_4326_30ss_V1_0.tif"
+land_raster = "raw/land/GHS_LAND_E2018_GLOBE_R2022A_54009_1000_V1_0.tif"
+
+[era5]
+backend = "arco"
+start = "2024-01-01"
+end = "2024-12-31"
+max_points_without_confirm = 200
+concurrency = 6                           # parallel ARCO block downloads
+variables = ["u10", "v10", "u100", "v100", "t2m", "sp"]   # no d2m (humidity) or blh (diagnostic only)
+
+[analysis]
+label = "world-2024"
+heights_m = [40, 100, 200, 300, 400]      # 40 m log-interpolated (10-100 m); 100 m = ERA5; 200-400 m extrapolated
+low_wind_threshold_m_s = 4.0
+high_wind_threshold_m_s = 25.0
+deployment_start_mmdd = "11-01"           # not computed any more; kept because it is part of analysis_id
+deployment_months = 6
+
+[analysis.shear]
+method = "power_law_hourly"
+
+[analysis.density]
+method = "era5_dry_hydrostatic"           # sp + t2m; no dewpoint downloaded
+
+[compute]
+workers = 0                               # analysis processes; 0 = all CPU cores
+
+[results]
+min_mean_speed_m_s = 4.0                  # sites per technology: drop cells below 4 m/s ERA5 mean speed at the technology height
