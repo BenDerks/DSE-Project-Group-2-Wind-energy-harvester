@@ -17,13 +17,13 @@ RESULT_DIR = KITE / 'outputs' / 'results'
 CACHE_FILE = KITE / 'outputs' / 'kite_cache.pkl'
 
 # Baseline design; each study changes one thing [m, m, N, W]
-BASE = dict(zmin=150.0, zmax=300.0, Fmax=50e3, P_target=30e3)
+BASE = dict(zmin=150.0, zmax=300.0, Fmax=41.7e3, P_target=30e3)
 
 # Highest maximum tether force a design may use [N]: caps the designs the best-design summary
 # (figures_summary.py) can pick. The F_max study (FMAX_VALUES) goes beyond it, to show what a
 # higher limit would give.
-FMAX_LIMIT = 50e3
-
+FMAX_LIMIT = 41.7e3
+    
 # Largest kite area the sizing loop may use [m2]. A search bound for now; should become S_max
 # from the volume budget. Classes that need more are shown as 'not feasible'.
 S_MAX = 300.0
@@ -67,7 +67,7 @@ FMAX_CLASSES = list(range(1, 11))
 
 # ---- Output consistency of the selected design (consistency.py) -----------------------
 # The design the team selected (2 Dec 2026): class C4, 150-300 m, F_max 50 kN (159 m2 kite).
-SELECTED = dict(cls=4, zmin=150.0, zmax=300.0, Fmax=50e3)
+SELECTED = dict(cls=4, zmin=150.0, zmax=300.0, Fmax=41.7e3)
 POWER_BIN = 20e3                        # [W] width of the output bins
 POWER_MAX = 200e3                       # [W] last bin edge; higher output goes in the top bin
 
