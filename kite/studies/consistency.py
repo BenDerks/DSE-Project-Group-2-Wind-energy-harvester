@@ -29,7 +29,6 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from .. import wind as da
 from ..wind.distributions import weibull_bin_probabilities
 from ..wind.settings import HEIGHTS
 from .settings import C_GREY, C_KITE, POWER_BIN, POWER_MAX, RESULT_DIR, SELECTED
@@ -132,43 +131,29 @@ def fig_output_consistency(res, df):
                        model_sigma_over_mean=r['sigma_rel'])]).to_csv(
         folder / 'consistency_summary.csv', index=False)
 
-    fig, ax = plt.subplots(figsize=(11, 5.6))
+    # Report figure, half a page wide (3.1 in); the numbers go in the text and the csv files
+    fig, ax = plt.subplots(figsize=(3.1, 2.4))
     w = POWER_BIN / 1e3
     xs = np.r_[-w, bins['low_kW'].to_numpy()[1:] + w / 2]          # 'not flying' left of 0
     ax.bar(xs, bins['share_pct'], width=0.8 * w, color=[C_GREY] + [C_KITE] * (len(bins) - 1))
-    for x_, p_ in zip(xs, bins['share_pct']):
-        if p_ >= 0.05:
-            ax.text(x_, p_ + 0.2, f'{p_:.1f}%' if p_ < 10 else f'{p_:.0f}%', ha='center', va='bottom',
-                    fontsize=7.5, zorder=5, bbox=dict(facecolor='white', edgecolor='none', pad=0.6))
-    ticks = list(np.arange(0, POWER_MAX / 1e3 + 1, w))            # bin edges; top bin is open
-    ax.set_xticks([-w] + ticks + [POWER_MAX / 1e3 + w / 2],
-                  ['not\nflying'] + [f'{t:.0f}' for t in ticks[:-1]] + ['', f'≥{POWER_MAX / 1e3:.0f}'],
-                  fontsize=8)
-    ax.set_xlim(-1.7 * w, POWER_MAX / 1e3 + 1.6 * w)
+    # x axis up to the last bin with output (empty high bins left out)
+    last = min(bins['high_kW'][bins['share_pct'] > 0].iloc[-1], POWER_MAX / 1e3 + w)
+    ticks = np.arange(0, last + 1, 2 * w)
+    ax.set_xticks(np.r_[-w, ticks], ['off'] + [f'{t:.0f}' for t in ticks])
+    ax.set_xlim(-1.7 * w, last + 0.5 * w)
+    ax.set_ylim(0, bins['share_pct'].max() * 1.12)
 
-    # Mean and the sigma levels (those below 0 kW cannot be drawn: listed in the box)
+    # Mean and the +1 and +2 sigma levels (-1 and -2 sigma lie below 0 kW)
     m, sd = s['mean_kW'], s['sigma_kW']
-    levels = [(m, 'mean', '-', 1.4), (m + sd, '+1σ', '--', 1.0), (m + 2 * sd, '+2σ', ':', 1.2)]
-    for val, lab, ls, lw in levels:
+    for val, lab, ls, lw in [(m, 'mean', '-', 1.0), (m + sd, '+1σ', '--', 0.9),
+                             (m + 2 * sd, '+2σ', ':', 1.1)]:
         ax.axvline(val, color='#333333', ls=ls, lw=lw)
-        ax.text(val, 0.99, f' {lab}\n {val:.0f} kW', transform=ax.get_xaxis_transform(),
-                fontsize=8, va='top', color='#333333')
-    ax.axvspan(0, m + sd, color='#2b6cb0', alpha=0.06, zorder=0)
-    ax.axvspan(m + sd, m + 2 * sd, color='#2b6cb0', alpha=0.03, zorder=0)
+        ax.text(val + 2, 0.98, lab, transform=ax.get_xaxis_transform(), fontsize=7,
+                va='top', ha='left', color='#333333')
 
-    _style(ax, 'Output of the selected design over the year', 'cycle-averaged output [kW]',
-           'share of the year [%]')
-    box = (f"Mean output  {m:.1f} kW\n"
-           f"σ            {sd:.1f} kW  (σ / mean = {s['sigma_over_mean']:.2f})\n"
-           f"Within ±1σ   {s['within_1sigma_pct']:.0f}% of the year  (normal: 68%)\n"
-           f"Within ±2σ   {s['within_2sigma_pct']:.0f}% of the year  (normal: 95%)\n\n"
-           f"−1σ ({m - sd:.0f} kW) and −2σ ({m - 2 * sd:.0f} kW) lie below 0 kW,\n"
-           f"so 'within' includes the {s['not_flying_pct']:.0f}% not flying.")
-    ax.text(0.655, 0.80, box, transform=ax.transAxes, ha='left', va='top', fontsize=8,
-            family='monospace', bbox=dict(facecolor='white', edgecolor='#dddddd', boxstyle='round,pad=0.6'))
-    ax.text(0.0, -0.17, f"{da.CLASS_NAMES[c['cls'] - 1]}, {c['zmin']:.0f}-{c['zmax']:.0f} m, "
-            f"F_max {c['Fmax'] / 1e3:.0f} kN, S {r['S']:.0f} m². Class wind distribution at "
-            f"z̄ = {r['zbar']:.0f} m (as in the sizing); cycle-averaged power at the drum.",
-            transform=ax.transAxes, fontsize=7.5, color=C_GREY)
+    _style(ax, None, 'cycle-averaged output [kW]', 'share of the year [%]')
+    ax.tick_params(labelsize=7)
+    ax.xaxis.label.set_size(8)
+    ax.yaxis.label.set_size(8)
     fig.tight_layout()
     return fig

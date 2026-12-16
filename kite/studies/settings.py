@@ -17,13 +17,13 @@ RESULT_DIR = KITE / 'outputs' / 'results'
 CACHE_FILE = KITE / 'outputs' / 'kite_cache.pkl'
 
 # Baseline design; each study changes one thing [m, m, N, W]
-BASE = dict(zmin=150.0, zmax=300.0, Fmax=50e3, P_target=30e3)
+BASE = dict(zmin=150.0, zmax=300.0, Fmax=41.7e3, P_target=30e3)
 
 # Highest maximum tether force a design may use [N]: caps the designs the best-design summary
 # (figures_summary.py) can pick. The F_max study (FMAX_VALUES) goes beyond it, to show what a
 # higher limit would give.
-FMAX_LIMIT = 50e3
-
+FMAX_LIMIT = 41.7e3
+    
 # Largest kite area the sizing loop may use [m2]. A search bound for now; should become S_max
 # from the volume budget. Classes that need more are shown as 'not feasible'.
 S_MAX = 300.0
@@ -65,25 +65,9 @@ LD_CLASSES = list(range(1, 11))
 FMAX_VALUES = [30e3, 35e3, 40e3, 45e3, 50e3, 55e3, 60e3]   # [N]
 FMAX_CLASSES = list(range(1, 11))
 
-# ---- Extra: sensitivity of the kite area to the model parameters (one class) ------------
-SENS_CLASS = 7
-
-# Sensitivity study: (parameter, low, high, label); baseline values in model.P
-SENSITIVITY = [
-    ('w',      1.15, 2.0,  'Kite mass per area w [kg/m2] (V3 kite / Cayon 2026)'),
-    ('CLo',    0.8,  1.0,  'Lift coefficient reel-out C_L,o'),
-    ('CDko',   0.18, 0.25, 'Kite drag C_D,k,o (L/D 5.0 / 3.6)'),
-    ('vmin',   1.0,  3.0,  'Minimum reeling speed v_min [m/s]'),
-    ('vmax',   8.0,  12.0, 'Maximum reeling speed v_max [m/s]'),
-    ('beta_o', 20.0, 30.0, 'Reel-out elevation beta_o [deg]'),
-    ('sigma',  5.6e8, 8.4e8, 'Tether allowable stress sigma_t [MPa]'),
-]
-# Divisor for values shown in the sensitivity chart (sigma in MPa, not Pa)
-DISPLAY_SCALE = {'sigma': 1e6}
-
 # ---- Output consistency of the selected design (consistency.py) -----------------------
 # The design the team selected (2 Dec 2026): class C4, 150-300 m, F_max 50 kN (159 m2 kite).
-SELECTED = dict(cls=4, zmin=150.0, zmax=300.0, Fmax=50e3)
+SELECTED = dict(cls=4, zmin=150.0, zmax=300.0, Fmax=41.7e3)
 POWER_BIN = 20e3                        # [W] width of the output bins
 POWER_MAX = 200e3                       # [W] last bin edge; higher output goes in the top bin
 

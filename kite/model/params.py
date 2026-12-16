@@ -59,6 +59,7 @@ P = dict(
     sigma=7e8,       # [Pa]    allowable tether stress (sized on fatigue)   Joshi 2024, Table 4
     rho_t=724.0,     # [kg/m3] tether density                               van der Vlugt 2019, Table 1
     CDc=1.1,         # [-]     tether cross-flow drag coefficient           van der Vlugt 2019, Table 1
+    gust=1.2,        # [-] gust peak / set force (crest factor)   Fechner (2016)
 
     # Winch limits
     vmin=1.0,        # [m/s]   minimum reeling speed (both phases)          Schelbergen 2020, Table 4

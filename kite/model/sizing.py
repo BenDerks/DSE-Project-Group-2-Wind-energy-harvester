@@ -93,7 +93,7 @@ def size_kite(zmin, zmax, Fmax, P_target, vs, pj, S_lo=10.0, S_hi=150.0, p=P, z_
         v_in       : [m/s]  cut-in wind speed, refined between bins to ~0.03 m/s   (M24)
         v_out      : [m/s]  cut-out wind speed; None = no cut-out within the bins
         sigma_rel  : [-]    variability sigma_P / P_mean                           (M28)
-        P_rated    : [W]    peak reel-out power F_max * v_max                      (M25)
+        P_rated    : [W]    rated power: maximum cycle power of the power curve    (M25)
         CF         : [-]    capacity factor P_mean / P_rated                       (M29)
         LF         : [-]    loading factor: yearly mean tether force / F_max (loading_factor())
         kite_life_yr : [yr] kite lifetime L_kite / LF (Joshi & Trevisi 2024, Sect. 2.1.2)
@@ -123,7 +123,7 @@ def size_kite(zmin, zmax, Fmax, P_target, vs, pj, S_lo=10.0, S_hi=150.0, p=P, z_
     # Recompute the full power curve (all bins) at the final area and derive the metrics (block H)
     P_mean, curve = mean_power(S, geo, Fmax, vs, pj, p)
     Pc = np.array([c['Pc'] if isinstance(c, dict) else 0.0 for c in curve])
-    P_rated = Fmax * p['vmax']                                           # M25
+    P_rated = float(Pc.max())                                            # M25: max cycle power
 
     # Cut-in and cut-out: the bins only say between which bin centres they lie (1 m/s apart,
     # and one bin can hold 10% of the year). Refine both by bisection on the wind speed.

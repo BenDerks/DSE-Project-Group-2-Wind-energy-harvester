@@ -3,7 +3,7 @@ figures_summary.py - Final summary: the best design per wind class
 ==================================================================
 
 Candidates: selection.py. Best design = smallest kite area.
-Output in RESULT_DIR: best_designs.png + best_designs.csv.
+Output in RESULT_DIR: best_designs.png (kite area per class) + best_designs.csv (full table).
 """
 
 import numpy as np
@@ -11,7 +11,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from .. import wind as da
-from .settings import BASE, C_GREY, C_KITE, C_TETHER, RESULT_DIR, S_MAX
+from .settings import C_GREY, C_KITE, RESULT_DIR, S_MAX
 from .cases import N_CLASSES, _key, cases_per_class
 from .selection import candidate_cases
 from .style import _style, short_label
@@ -52,72 +52,38 @@ def best_designs(res, df=None):
 
 
 def fig_best_designs(res, df=None):
-    """Final summary: kite area of the baseline and the best design per class, and a table."""
+    """
+    Final summary: kite area of the best (smallest) design per wind class, sized for half a
+    report page (3.1 in wide, two figures side by side). Classes without a design up to S_MAX
+    are marked; each tick gives the bin's wind-speed range. Full table: best_designs.csv.
+    """
     t = best_designs(res, df)
     out = RESULT_DIR
     out.mkdir(parents=True, exist_ok=True)
     t.to_csv(out / 'best_designs.csv', index=False)
 
     x = np.arange(1, N_CLASSES + 1)
-    fig = plt.figure(figsize=(13, 9))
-    grid = fig.add_gridspec(2, 1, height_ratios=[1.15, 1], hspace=0.28)
-    ax, tab = fig.add_subplot(grid[0]), fig.add_subplot(grid[1])
-
-    base_label = (f'baseline design ({BASE["zmin"]:.0f}-{BASE["zmax"]:.0f} m, '
-                  f'{BASE["Fmax"] / 1e3:.0f} kN)')
-    ax.bar(x - 0.2, t['S_baseline_m2'], 0.4, color=C_TETHER, label=base_label)
-    ax.bar(x + 0.2, t['S_m2'], 0.4, color=C_KITE,
-           label='best design studied')
-    for xi, sb, s in zip(x, t['S_baseline_m2'], t['S_m2']):
+    fig, ax = plt.subplots(figsize=(3.1, 2.4))
+    ax.bar(x, t['S_m2'], 0.65, color=C_KITE)
+    for xi, s in zip(x, t['S_m2']):
         if np.isfinite(s):
-            ax.text(xi + 0.2, s + 3, f'{s:.0f}', ha='center', va='bottom', fontsize=8,
-                    fontweight='bold')
-        if np.isfinite(sb):
-            ax.text(xi - 0.2, sb + 3, f'{sb:.0f}', ha='center', va='bottom', fontsize=7.5,
-                    color=C_GREY)
+            ax.text(xi, s + 3, f'{s:.0f}', ha='center', va='bottom', fontsize=7)
         else:
-            ax.text(xi - 0.2, 6, f'> {S_MAX:.0f}', ha='center', va='bottom', fontsize=7,
+            ax.text(xi, 6, f'none ≤ {S_MAX:.0f} m²', ha='center', va='bottom', fontsize=7,
                     color=C_GREY, rotation=90)
-    ax.axhline(S_MAX, color=C_GREY, ls=':', lw=1)
-    ax.text(N_CLASSES + 0.55, S_MAX, f'search limit {S_MAX:.0f} m²', ha='right', va='bottom',
-            fontsize=7.5, color=C_GREY)
     ax.set_xlim(0.4, N_CLASSES + 0.6)
-    ax.set_ylim(0, S_MAX * 1.12)
-    ax.set_xticks(x, [short_label(c) for c in x], fontsize=8)
-    title = f'Best design per wind class: smallest kite for {BASE["P_target"] / 1e3:.0f} kW mean power'
-    _style(ax, title, f'wind class (mean wind speed at {da.CLASS_HEIGHT} m, m/s)',
-           'projected kite area S [m²]')
-    ax.legend(frameon=False, fontsize=8.5, loc='center right')
-
-    def fmt(v, f='{:.0f}'):
-        return f.format(v) if np.isfinite(v) else '-'
-
-    cols = ['Class', 'Share of\ncells [%]', 'Flying\nheights [m]', 'F_max\n[kN]',
-            'Kite area\nS [m²]', 'vs\nbaseline', 'Kite + tether\nmass [kg]', 'Tether\nØ [mm]',
-            'Cut-in\n[m/s]', 'Loading\nfactor LF']
-    cells = []
-    for c, r in zip(x, t.itertuples()):
-        found = np.isfinite(getattr(r, 'S_m2', np.nan))
-        gain = (f'{100 * (r.S_m2 / r.S_baseline_m2 - 1):+.0f}%'
-                if found and np.isfinite(r.S_baseline_m2) else '-')
-        cells.append([short_label(c).replace('\n', '  '), fmt(r.share_cells_pct, '{:.1f}'),
-                      f'{r.z_min_m:.0f}-{r.z_max_m:.0f}' if found else 'no design',
-                      fmt(r.F_max_kN), fmt(r.S_m2), gain, fmt(r.total_mass_kg),
-                      fmt(r.tether_diameter_mm, '{:.1f}'), fmt(r.v_in_m_s, '{:.1f}'),
-                      fmt(r.loading_factor, '{:.2f}')])
-    tab.axis('off')
-    table = tab.table(cellText=cells, colLabels=cols, loc='upper center', cellLoc='center')
-    table.auto_set_font_size(False)
-    table.set_fontsize(8.5)
-    table.scale(1, 1.55)
-    for (row, _), cell in table.get_celld().items():
-        cell.set_edgecolor('#e5e5e5')
-        if row == 0:
-            cell.set_text_props(fontweight='bold')
-            cell.set_height(cell.get_height() * 1.5)
-    for row, r in enumerate(t.itertuples(), start=1):      # highlight the chosen kite area
-        table[row, 4].set_text_props(fontweight='bold', color=C_KITE)
-
-    fig.subplots_adjust(left=0.06, right=0.98, top=0.95, bottom=0.03)
+    ax.set_ylim(0, np.nanmax(t['S_m2']) * 1.15)
+    # Bin number on top, its range of mean wind speed at CLASS_HEIGHT below
+    ranges = [n.split(': ')[1].replace(' m/s', '').replace('-', '–').replace('>= ', '≥').replace('< ', '<')
+              for n in da.CLASS_NAMES]
+    ax.set_xticks(x, ranges, fontsize=7, rotation=90, ha='right', va='center', rotation_mode='anchor')
+    top = ax.secondary_xaxis('top')
+    top.set_xticks(x, [f'B{c}' for c in x], fontsize=7)
+    top.tick_params(length=0, pad=1)
+    top.spines['top'].set_visible(False)
+    ax.tick_params(axis='y', labelsize=7)
+    _style(ax, None, f'mean wind speed at {da.CLASS_HEIGHT} m [m/s]', 'projected kite area [m²]')
+    ax.xaxis.label.set_size(8)
+    ax.yaxis.label.set_size(8)
+    fig.tight_layout()
     return fig
-

@@ -12,10 +12,9 @@ FIGURES (kite/outputs/results/)
     2 size_vs_ld           kite area against the kite lift-to-drag ratio, one line per class
     3 size_vs_fmax         kite area against the maximum tether force, one line per class
     4 power_curves         power curve of the kite designed for each class
-    5 sensitivity          tornado chart: which model parameter moves the kite area most
-    6 wind_classes         number of data points (areas) per mean wind speed, per class
-    7 best_designs         FINAL SUMMARY: smallest design per class, figure + best_designs.csv
-    8 output_consistency   SELECTED design (settings.py) only: share of the year per 20 kW output
+    5 wind_classes         number of data points (areas) per mean wind speed, per class
+    6 best_designs         FINAL SUMMARY: smallest design per class, figure + best_designs.csv
+    7 output_consistency   SELECTED design (settings.py) only: share of the year per 20 kW output
                            bin with the mean and the 1- and 2-sigma levels (class wind
                            distribution, as the sizing); consistency_*.csv tables
 
@@ -58,15 +57,13 @@ matplotlib.use('Agg')                       # files only, no window
 from .settings import (KITE, RESULT_DIR, CACHE_FILE, BASE, FMAX_LIMIT, S_MAX,  # noqa: E402
                        USE_SITE_ELEVATION, SITE_ELEVATION, HEIGHT_ZMIN, HEIGHT_STROKES,
                        HEIGHT_ZMAX_LIMIT, HEIGHT_CLASSES, LD_VALUES, LD_CLASSES, FMAX_VALUES,
-                       FMAX_CLASSES, SENS_CLASS, SENSITIVITY, DISPLAY_SCALE, SELECTED, WORKERS,
+                       FMAX_CLASSES, SELECTED, WORKERS,
                        C_KITE, C_TETHER, C_GREY, C_LINES)
 from .cases import (make_case, _key, load_cache, save_cache, N_CLASSES,  # noqa: E402
-                    cases_per_class, height_windows, cases_height, ld_case, cases_ld, cases_fmax,
-                    cases_sensitivity)
+                    cases_per_class, height_windows, cases_height, ld_case, cases_ld, cases_fmax)
 from .runner import run_case, run_cases                                              # noqa: E402
 from .figures_per_class import fig_power_curves, fig_wind_classes                    # noqa: E402
-from .figures_studies import (fig_size_vs_height, fig_size_vs_ld, fig_size_vs_fmax,  # noqa: E402
-                              fig_sensitivity)
+from .figures_studies import (fig_size_vs_height, fig_size_vs_ld, fig_size_vs_fmax)  # noqa: E402
 from .selection import candidate_cases                                               # noqa: E402
 from .figures_summary import cases_best, best_designs, fig_best_designs              # noqa: E402
 from .consistency import (cases_selected, power_from_curve, fine_wind_distribution,  # noqa: E402

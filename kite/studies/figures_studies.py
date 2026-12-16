@@ -1,5 +1,5 @@
 """
-figures_studies.py - Figures of the height, kite L/D, F_max and sensitivity studies
+figures_studies.py - Figures of the height, kite L/D, and F_max studies
 ===================================================================================
 """
 
@@ -7,9 +7,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from .. import wind as da
-from .settings import (BASE, C_GREY, C_KITE, C_TETHER, DISPLAY_SCALE, FMAX_CLASSES, FMAX_LIMIT, FMAX_VALUES,
+from .settings import (BASE, FMAX_CLASSES, FMAX_LIMIT, FMAX_VALUES,
                        HEIGHT_CLASSES, HEIGHT_STROKES, HEIGHT_ZMAX_LIMIT, HEIGHT_ZMIN, LD_CLASSES,
-                       LD_VALUES, SENS_CLASS, SENSITIVITY)
+                       LD_VALUES)
 from .cases import N_CLASSES, _key, ld_case, make_case
 from .style import _style
 
@@ -85,60 +85,21 @@ def fig_size_vs_ld(res, df=None):
 
 
 def fig_size_vs_fmax(res, df=None):
-    """Study 4: kite area against the maximum tether force, one line per class."""
+    """Study 4: kite area against the maximum tether force, one line per class (half a report
+    page, 3.1 in wide; legend below with the wind-bin numbers B1-B10, ranges in the caption)."""
     F = np.array(FMAX_VALUES) / 1e3
-    fig, ax = plt.subplots(figsize=(11, 5.6))
+    fig, ax = plt.subplots(figsize=(3.1, 2.9))
     _class_lines(ax, F, [(c, [res[_key(make_case(c, Fmax=f))] for f in FMAX_VALUES])
                          for c in FMAX_CLASSES])
-    top = ax.get_ylim()[1]
-    ax.axvline(BASE['Fmax'] / 1e3, color=C_GREY, ls=':', lw=1)
-    ax.text(BASE['Fmax'] / 1e3, top, ' baseline', fontsize=7.5, color=C_GREY, va='top')
-    ax.axvline(34.3, color='#d97706', ls=':', lw=1)
-    ax.text(34.3, top * 0.93, 'Kitepower\nFalcon 3.5 t ', fontsize=7.5, color='#d97706', va='top', ha='right')
-    if F.max() > FMAX_LIMIT / 1e3:                      # beyond the limit: shown, not selectable
-        ax.axvspan(FMAX_LIMIT / 1e3, F.max() + 3, color='#f2f2f2', zorder=0)
-        ax.text(F.max() + 2.5, top * 0.5, f'above the F_max limit\n({FMAX_LIMIT / 1e3:.0f} kN): not\n'
-                'used for the best designs', fontsize=7.5, color=C_GREY, ha='right', va='center')
     ax.set_xticks(F)
-    ax.set_xlim(F.min() - 3, F.max() + 3)
-    _style(ax, 'Kite area against maximum tether force', 'maximum tether force F_max [kN]',
-           'projected kite area S [m²]')
-    ax.legend(frameon=False, fontsize=7.5, loc='upper left', bbox_to_anchor=(1.01, 1))
+    ax.set_xlim(F.min() - 2, F.max() + 2)
+    ax.tick_params(labelsize=7)
+    _style(ax, None, 'maximum tether force [kN]', 'projected kite area [m²]')
+    ax.xaxis.label.set_size(8)
+    ax.yaxis.label.set_size(8)
+    handles, labels = ax.get_legend_handles_labels()
+    ax.legend(handles, ['B' + lab.split(':')[0][1:] for lab in labels], frameon=False, fontsize=7, ncol=5,
+              loc='upper center', bbox_to_anchor=(0.5, -0.24), handlelength=1.4, columnspacing=1.0,
+              markerscale=0.8)
     fig.tight_layout()
     return fig
-
-
-def fig_sensitivity(res, df=None):
-    """Tornado chart: change in kite area when one parameter goes to its low or high value."""
-    base = res[_key(make_case(SENS_CLASS))]
-    rows = []
-    for key, lo, hi, label in SENSITIVITY:
-        r_lo = res[_key(make_case(SENS_CLASS, **{key: lo}))]
-        r_hi = res[_key(make_case(SENS_CLASS, **{key: hi}))]
-        d_lo = 100 * (r_lo['S'] / base['S'] - 1)
-        d_hi = 100 * (r_hi['S'] / base['S'] - 1)
-        scale = DISPLAY_SCALE.get(key, 1.0)
-        rows.append((label, lo / scale, hi / scale, d_lo, d_hi))
-    rows.sort(key=lambda t: np.nanmax(np.abs([t[3], t[4]])) if np.any(np.isfinite([t[3], t[4]])) else 1e9)
-    fig, ax = plt.subplots(figsize=(10, 0.55 * len(rows) + 1.8))
-    y = np.arange(len(rows))
-    ax.barh(y, [r[3] for r in rows], color=C_TETHER, label='low value')
-    ax.barh(y, [r[4] for r in rows], color=C_KITE, label='high value')
-    for yi, (label, lo, hi, dl, dh) in zip(y, rows):
-        # One label per row, right of the bars: low and high value and their effect
-        fmt = lambda d: f'{d:+.0f}%' if np.isfinite(d) else 'not feasible'
-        right = np.nanmax([0, dl, dh])
-        ax.text(right + 1.5, yi, f'{lo:g} \u2192 {fmt(dl)},  {hi:g} \u2192 {fmt(dh)}',
-                va='center', ha='left', fontsize=8)
-    ax.axvline(0, color='#555555', lw=0.8)
-    ax.set_yticks(y, [r[0] for r in rows])
-    _style(ax, f'Sensitivity of the kite area, {da.CLASS_NAMES[SENS_CLASS - 1]} '
-               f'(baseline S = {base["S"]:.1f} m²)', 'change in kite area [%]')
-    ax.grid(axis='x', color='#e5e5e5', lw=0.8)
-    ax.legend(frameon=False, loc='lower right')
-    lim = np.nanmax(np.abs([[r[3], r[4]] for r in rows])) if rows else 10
-    ax.set_xlim(-1.2 * lim, 1.9 * lim)
-    fig.tight_layout()
-    return fig
-
-
