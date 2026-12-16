@@ -39,8 +39,8 @@ def main():
 
     # +/- 10% One-at-a-Time perturbations (integer step for discrete solar pallets)
     perturbations = [
-        ("Rotor Diameter D (21 m)",      dict(rotor_diameter=18.9), {}, dict(rotor_diameter=24.2), {}),
-        ("Power Coefficient Cp (0.4)",  {}, dict(cp=0.36),          {}, dict(cp=0.44)),
+        ("Rotor Diameter D (21 m)",      dict(rotor_diameter=18.9), {}, dict(rotor_diameter=23.1), {}),
+        ("Power Coefficient Cp (0.4)",   {}, dict(cp=0.36),          {}, dict(cp=0.44)),
         ("Solar Pallets n (3 pallets)",  {}, dict(n_pallets=2),        {}, dict(n_pallets=4)),
         ("Solar Capacity Factor (0.15)", {}, dict(solar_cf=0.135),     {}, dict(solar_cf=0.165)),
         ("Cut-in Speed v_in (3.0 m/s)",  {}, dict(cut_in=2.7),         {}, dict(cut_in=3.3)),
@@ -62,6 +62,21 @@ def main():
     sens = pd.DataFrame(rows)
     sens["swing"] = np.abs(sens["dP_high_pct"] - sens["dP_low_pct"])
     sens = sens.sort_values("swing", ascending=True)
+
+    # Print percentage changes for each parameter
+    print(f"\nBaseline Power: {base['mean_power_solar']:.2f} kW | Baseline Volume: {base['total_volume']:.2f} m³")
+    print("-" * 76)
+    print(f"{'Parameter':<30} {'Power (-10%)':>12} {'Power (+10%)':>12} {'Vol (-10%)':>10} {'Vol (+10%)':>10}")
+    print("-" * 76)
+    for _, row in sens.iloc[::-1].iterrows():
+        print(
+            f"{row['Parameter']:<30} "
+            f"{row['dP_low_pct']:>+11.2f}% "
+            f"{row['dP_high_pct']:>+11.2f}% "
+            f"{row['dV_low_pct']:>+9.2f}% "
+            f"{row['dV_high_pct']:>+9.2f}%"
+        )
+    print("-" * 76)
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 4.8), sharey=True)
     y = np.arange(len(sens))
