@@ -3,8 +3,8 @@
 # SIMULATION
 # ============================================================
 [simulation]
-duration_days = 182                  # [days]
-time_step = 30                        # [s]
+duration_days = 182               # [days]
+time_step = 10                       # [s]
 # ============================================================
 # LOAD
 # ============================================================
@@ -19,7 +19,7 @@ power = 20.0                             # [kW]
 #mode = "comparison"
 #technologies = ["LFP", "NFPP", "PBA"]
 mode = "single"
-technologies = ["NFPP"]
+technologies = ["LFP"]
 #mode = "comparison"
 #technologies = ["LFP", "PBA"]
 #mode = "comparison"
@@ -29,7 +29,7 @@ technologies = ["NFPP"]
 
 # Electrical properties
 capacity = 1000.0                        # [kWh]
-max_charge_power = 200                   # [kW]
+max_charge_power = 150                   # [kW]
 max_discharge_power = 30.0   
 dc_bus_voltage = 400.0                 # [V]
 # Initial operating conditions
@@ -69,8 +69,8 @@ max_soc = 0.95
 min_soc = 0.15                         # [-]
 DoD = 0.8
 # Electrical properties
-charge_efficiency = 0.922                # [-]
-discharge_efficiency = 0.922             # [-]
+charge_efficiency = 0.969                # [-]
+discharge_efficiency = 0.969             # [-]
 
 # Internal resistance
 initial_internal_resistance = 0.001  # [Ω]
@@ -90,9 +90,9 @@ thermal_conductivity_cross_plane = 0.85  # [W/(m·K)]
 
 
 specific_heat_capacity = 800.0       # [J/(kg·K)]
-specific_energy = 0.166              # [kWh/kg]
+specific_energy = 0.111              # [kWh/kg]
 module_capacity = 100.0 #[kWh]
-volumetric_energy_density = 150 # [kWh/m3] 
+volumetric_energy_density = 117 # [kWh/m3] 
 
 # SOC and DoD ageing
 soc_ageing_coefficient = 2.8575          # [-]
@@ -111,9 +111,9 @@ effective_heat_transfer_area_water = 0.96  # [m2/module]
 [battery.NFPP]
 
 # Operating limits
-max_soc = 0.95   
-min_soc = 0.15                         # [-]
-Dod = 0.8
+max_soc = 0.99   
+min_soc = 0.01                         # [-]
+Dod = 0.98
 # Electrical properties
 charge_efficiency = 0.938                # [-]
 discharge_efficiency = 0.938             # [-]

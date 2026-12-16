@@ -1,6 +1,7 @@
 from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
+from cycler import cycler
 
 
 def _save_plot(Figure, Plot_name, Plot_directory):
@@ -146,35 +147,84 @@ def generate_plots(
         Plot_directory = Path(Plot_directory)    
     Plot_directory.mkdir(parents=True, exist_ok=True)
 
-    Time_hours = Results["Time"] / 3600.0
+    # ------------------------------------------------------------
+    # Plot styling
+    # ------------------------------------------------------------
+    # Colour-blind-friendly palette, applied consistently to every figure.
+    Plot_colours = [
+        "#0072B2",  # blue
+        "#E69F00",  # orange
+        "#009E73",  # green
+        "#D55E00",  # vermillion
+        "#CC79A7",  # purple/pink
+        "#56B4E9",  # light blue
+        "#333333",  # charcoal
+    ]
+    plt.rcParams.update({
+        "axes.prop_cycle": cycler(color=Plot_colours),
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.grid": True,
+        "grid.alpha": 0.22,
+        "grid.linestyle": "--",
+        "lines.linewidth": 1.6,
+        "font.size": 10,
+        "axes.titlesize": 13,
+        "axes.labelsize": 11,
+        "legend.frameon": False,
+    })
+
+    # ------------------------------------------------------------
+    # Hourly averaging for diagnostic plots
+    # ------------------------------------------------------------
+    # Every time-series plot uses arithmetic mean values within each clock-hour bin.
+    # Power is therefore shown as hourly average power in kW, including the
+    # combined wind + solar plot (plot 28).
+    Sample_interval_seconds = Results["Time"].diff().dropna().median()
+    if pd.isna(Sample_interval_seconds) or Sample_interval_seconds <= 0:
+        raise ValueError("Could not determine the simulation sample interval from Results['Time'].")
+
+    Hour_bins = (Results["Time"] // 3600).astype(int)
+    Grouped_results = Results.groupby(Hour_bins, sort=True)
+
+    Plot_results = Grouped_results.mean(numeric_only=True).reset_index(drop=True)
+    Plot_results["Time"] = Grouped_results["Time"].mean().to_numpy()
+
+    # Keep discrete installation/event variables meaningful instead of
+    # averaging them into fractional module counts or event flags.
+    for Column in ["Number_of_modules", "Recommended_additional_modules", "Battery_expansion_event"]:
+        if Column in Results.columns:
+            Plot_results[Column] = Grouped_results[Column].last().to_numpy()
+
+    Plot_interval_hours = Grouped_results.size().to_numpy() * Sample_interval_seconds / 3600.0
+    Sample_interval_hours = Sample_interval_seconds / 3600.0
+
+    Time_hours = Plot_results["Time"] / 3600.0
     Plot_prefix = f"{Technology}_" if Technology else ""
 
     # 1. Power balance
     Figure, Axes = plt.subplots(figsize=(14, 6))
-    Axes.plot(Time_hours, Results["Generation"], label="Generation", linewidth=1)
-    Axes.plot(Time_hours, Results["Load"], label="Load", linewidth=1)
-    Axes.plot(Time_hours, Results["Delivered"], label="Delivered", linewidth=1)
-    Axes.plot(Time_hours, Results["Battery_charge_power"], label="Battery charge", linewidth=1)
-    Axes.plot(Time_hours, Results["Battery_discharge_power"], label="Battery discharge", linewidth=1)
-    Axes.set(title="Power balance", xlabel="Time (hours)", ylabel="Power (kW)")
+    Axes.plot(Time_hours, Plot_results["Generation"], label="Generation", linewidth=1)
+    Axes.plot(Time_hours, Plot_results["Load"], label="Load", linewidth=1)
+    Axes.plot(Time_hours, Plot_results["Delivered"], label="Delivered", linewidth=1)
+    Axes.plot(Time_hours, Plot_results["Battery_charge_power"], label="Battery charge", linewidth=1)
+    Axes.plot(Time_hours, Plot_results["Battery_discharge_power"], label="Battery discharge", linewidth=1)
+    Axes.set(title="Power balance", xlabel="Time (hours)", ylabel="Hourly average power (kW)")
     Axes.grid(True, alpha=0.3); Axes.legend()
     _save_plot(Figure, Plot_prefix + "01_power_balance.png", Plot_directory)
 
     # 2. State of charge
     Figure, Axes = plt.subplots(figsize=(14, 5))
-    Axes.plot(Time_hours, Results["Battery_SOC"] * 100, label="SOC", linewidth=1)
+    Axes.plot(Time_hours, Plot_results["Battery_SOC"] * 100, label="SOC", linewidth=1)
     Axes.set(title="Battery state of charge", xlabel="Time (hours)", ylabel="SOC (%)")
     Axes.grid(True, alpha=0.3); Axes.legend()
     _save_plot(Figure, Plot_prefix + "02_soc.png", Plot_directory)
 
-    # 3. Unmet power and cumulative unmet energy (sampled approximation)
-    Sample_interval_hours = (Results["Time"].diff().dropna().median() / 3600.0)
-    if pd.isna(Sample_interval_hours) or Sample_interval_hours <= 0:
-        Sample_interval_hours = 1.0 / 60.0
-    Cumulative_unmet_energy = (Results["Unmet_load"] * Sample_interval_hours).cumsum()
+    # 3. Unmet power and cumulative unmet energy
+    Cumulative_unmet_energy = (Plot_results["Unmet_load"].to_numpy() * Plot_interval_hours).cumsum()
     Figure, Axes = plt.subplots(figsize=(14, 6))
-    Axes.plot(Time_hours, Results["Unmet_load"], label="Unmet power", linewidth=1)
-    Axes.set(xlabel="Time (hours)", ylabel="Unmet power (kW)", title="Unmet load")
+    Axes.plot(Time_hours, Plot_results["Unmet_load"], label="Unmet power", linewidth=1)
+    Axes.set(xlabel="Time (hours)", ylabel="Hourly average unmet power (kW)", title="Unmet load")
     Axes.grid(True, alpha=0.3)
     Axes_right = Axes.twinx()
     Axes_right.plot(Time_hours, Cumulative_unmet_energy, label="Cumulative unmet energy", linewidth=1)
@@ -185,41 +235,57 @@ def generate_plots(
 
     # 4. Stored energy and effective capacity
     Figure, Axes = plt.subplots(figsize=(14, 6))
-    Axes.plot(Time_hours, Results["Battery_energy"], label="Stored energy", linewidth=1)
-    Axes.plot(Time_hours, Results["Effective_capacity"], label="Effective capacity", linewidth=1)
+    Axes.plot(Time_hours, Plot_results["Battery_energy"], label="Stored energy", linewidth=1)
+    Axes.plot(Time_hours, Plot_results["Effective_capacity"], label="Effective capacity", linewidth=1)
     Axes.set(title="Battery energy and effective capacity", xlabel="Time (hours)", ylabel="Energy (kWh)")
     Axes.grid(True, alpha=0.3); Axes.legend()
     _save_plot(Figure, Plot_prefix + "04_energy_capacity.png", Plot_directory)
 
     # 5. State of health
     Figure, Axes = plt.subplots(figsize=(14, 5))
-    Axes.plot(Time_hours, Results["Battery_SOH"] * 100, linewidth=1)
+    Axes.plot(Time_hours, Plot_results["Battery_SOH"] * 100, linewidth=1)
     Axes.set(title="Battery state of health", xlabel="Time (hours)", ylabel="SOH (%)")
     Axes.grid(True, alpha=0.3)
     _save_plot(Figure, Plot_prefix + "05_soh.png", Plot_directory)
 
     # 6. Calendar and cycle degradation
     Figure, Axes = plt.subplots(figsize=(14, 6))
-    Axes.plot(Time_hours, Results["Calendar_degradation"] * 100, label="Calendar degradation", linewidth=1)
-    Axes.plot(Time_hours, Results["Cycle_degradation"] * 100, label="Cycle degradation", linewidth=1)
-    Axes.plot(Time_hours, Results["Total_degradation"] * 100, label="Total degradation", linewidth=1)
-    Axes.set(title="Battery degradation components", xlabel="Time (hours)", ylabel="Degradation (%)")
-    Axes.grid(True, alpha=0.3); Axes.legend()
-    _save_plot(Figure, Plot_prefix + "06_degradation_components.png", Plot_directory)
 
+    Axes.plot(Time_hours, Plot_results["Calendar_degradation"] * 100,
+            label="Calendar degradation", linewidth=1.6)
+    Axes.plot(Time_hours, Plot_results["Cycle_degradation"] * 100,
+            label="Cycle degradation", linewidth=1.6)
+    Axes.plot(Time_hours, Plot_results["Total_degradation"] * 100,
+            label="Total degradation", linewidth=1.6)
+
+    Axes.set(
+        title="Battery degradation components",
+        xlabel="Time (hours)",
+        ylabel="Degradation (%)"
+    )
+
+    Axes.tick_params(axis="both", labelsize=13)
+    Axes.xaxis.label.set_size(15)
+    Axes.yaxis.label.set_size(15)
+    Axes.title.set_size(17)
+
+    Axes.grid(True, alpha=0.3)
+    Axes.legend(fontsize=13)
+
+    _save_plot(Figure, Plot_prefix + "06_degradation_components.png", Plot_directory)
     # 7. Charge and discharge power
     Figure, Axes = plt.subplots(figsize=(14, 6))
-    Axes.plot(Time_hours, Results["Battery_charge_power"], label="Charge power", linewidth=1)
-    Axes.plot(Time_hours, Results["Battery_discharge_power"], label="Discharge power", linewidth=1)
-    Axes.set(title="Battery charge and discharge power", xlabel="Time (hours)", ylabel="Power (kW)")
+    Axes.plot(Time_hours, Plot_results["Battery_charge_power"], label="Charge power", linewidth=1)
+    Axes.plot(Time_hours, Plot_results["Battery_discharge_power"], label="Discharge power", linewidth=1)
+    Axes.set(title="Battery charge and discharge power", xlabel="Time (hours)", ylabel="Hourly average power (kW)")
     Axes.grid(True, alpha=0.3); Axes.legend()
     _save_plot(Figure, Plot_prefix + "07_charge_discharge_power.png", Plot_directory)
 
     # 8. Excess power and cumulative excess energy
-    Cumulative_excess_energy = (Results["Excess"] * Sample_interval_hours).cumsum()
+    Cumulative_excess_energy = (Plot_results["Excess"].to_numpy() * Plot_interval_hours).cumsum()
     Figure, Axes = plt.subplots(figsize=(14, 6))
-    Axes.plot(Time_hours, Results["Excess"], label="Excess power", linewidth=1)
-    Axes.set(xlabel="Time (hours)", ylabel="Excess power (kW)", title="Excess generation")
+    Axes.plot(Time_hours, Plot_results["Excess"], label="Excess power", linewidth=1)
+    Axes.set(xlabel="Time (hours)", ylabel="Hourly average excess power (kW)", title="Excess generation")
     Axes.grid(True, alpha=0.3)
     Axes_right = Axes.twinx()
     Axes_right.plot(Time_hours, Cumulative_excess_energy, label="Cumulative excess energy", linewidth=1)
@@ -230,9 +296,26 @@ def generate_plots(
 
     # 9. Equivalent full cycles
     Figure, Axes = plt.subplots(figsize=(14, 5))
-    Axes.plot(Time_hours, Results["Equivalent_full_cycles"], linewidth=1)
-    Axes.set(title="Equivalent full cycles", xlabel="Time (hours)", ylabel="Cumulative EFC")
+
+    Axes.plot(
+        Time_hours,
+        Plot_results["Equivalent_full_cycles"],
+        linewidth=1.6
+    )
+
+    Axes.set(
+        title="Equivalent full cycles",
+        xlabel="Time (hours)",
+        ylabel="Cumulative EFC"
+    )
+
+    Axes.tick_params(axis="both", labelsize=13)
+    Axes.xaxis.label.set_size(15)
+    Axes.yaxis.label.set_size(15)
+    Axes.title.set_size(17)
+
     Axes.grid(True, alpha=0.3)
+
     _save_plot(Figure, Plot_prefix + "09_efc.png", Plot_directory)
 
     # 10. Stage 2 ageing multipliers when present; otherwise useful operational overview
@@ -243,11 +326,11 @@ def generate_plots(
     Available_stage2 = [Column for Column in Stage2_columns if Column in Results.columns]
     if Available_stage2:
         for Column in Available_stage2:
-            Axes.plot(Time_hours, Results[Column], label=Column.replace("_", " "), linewidth=1)
+            Axes.plot(Time_hours, Plot_results[Column], label=Column.replace("_", " "), linewidth=1)
         Axes.set(title="Stage 2 ageing multipliers", xlabel="Time (hours)", ylabel="Multiplier")
         Axes.legend()
     else:
-        Axes.plot(Time_hours, Results["Battery_throughput"], label="Energy throughput", linewidth=1)
+        Axes.plot(Time_hours, Plot_results["Battery_throughput"], label="Energy throughput", linewidth=1)
         Axes.set(title="Battery energy throughput", xlabel="Time (hours)", ylabel="Throughput (kWh)")
         Axes.legend()
     Axes.grid(True, alpha=0.3)
@@ -267,11 +350,11 @@ def generate_plots(
     if Max_charge_power and Max_discharge_power:
     
         Charge_utilisation = (
-            Results["Battery_charge_power"] / Max_charge_power * 100
+            Plot_results["Battery_charge_power"] / Max_charge_power * 100
         )
     
         Discharge_utilisation = (
-            Results["Battery_discharge_power"] / Max_discharge_power * 100
+            Plot_results["Battery_discharge_power"] / Max_discharge_power * 100
         )
     
         Figure, Axes = plt.subplots(figsize=(14, 6))
@@ -294,7 +377,7 @@ def generate_plots(
         Axes.set(
             title="Battery power-limit utilisation",
             xlabel="Time (hours)",
-            ylabel="Power-limit utilisation (%)",
+            ylabel="Hourly average power-limit utilisation (%)",
         )
     
         Axes.grid(True, alpha=0.3)
@@ -332,7 +415,7 @@ def generate_plots(
     
         Axes.plot(
             Time_hours,
-            Results[Temperature_column],
+            Plot_results[Temperature_column],
             label="Battery temperature",
             linewidth=1,
         )
@@ -341,7 +424,7 @@ def generate_plots(
     
             Axes.plot(
                 Time_hours,
-                Results[Reference_temperature_column],
+                Plot_results[Reference_temperature_column],
                 label="Reference temperature",
                 linestyle="--",
                 linewidth=1,
@@ -384,7 +467,7 @@ def generate_plots(
     
         Axes.plot(
             Time_hours,
-            Results["Calendar_temperature_multiplier"],
+            Plot_results["Calendar_temperature_multiplier"],
             linewidth=1,
         )
     
@@ -419,7 +502,7 @@ def generate_plots(
     
         Axes.plot(
             Time_hours,
-            Results["Cycle_temperature_multiplier"],
+            Plot_results["Cycle_temperature_multiplier"],
             linewidth=1,
         )
     
@@ -572,7 +655,7 @@ def generate_plots(
     # DoD DIAGNOSTICS
     # ============================================================
     
-    SOC_data = Results["Battery_SOC"].dropna().reset_index(drop=True)
+    SOC_data = Plot_results["Battery_SOC"].dropna().reset_index(drop=True)
     
     Turning_points = _extract_turning_points(SOC_data)
     Excursion_depths = _calculate_excursion_depths(SOC_data)
@@ -585,7 +668,7 @@ def generate_plots(
     
     Axes.plot(
         Time_hours,
-        Results["Battery_SOC"] * 100,
+        Plot_results["Battery_SOC"] * 100,
         label="SOC",
         linewidth=1,
     )
@@ -665,7 +748,7 @@ def generate_plots(
         Original_indices.append(len(SOC_values) - 1)
         Original_indices = sorted(set(Original_indices))
     
-        Excursion_time = Results["Time"].iloc[
+        Excursion_time = Plot_results["Time"].iloc[
             Original_indices
         ] / 3600.0
     
@@ -786,9 +869,9 @@ def generate_plots(
     # ------------------------------------------------------------
     if "Cumulative_outage_hours" in Results.columns:
         Figure, Axes = plt.subplots(figsize=(14, 5))
-        Axes.plot(Time_hours, Results["Cumulative_outage_hours"], label="Cumulative outage")
+        Axes.plot(Time_hours, Plot_results["Cumulative_outage_hours"], label="Cumulative outage")
         if "Current_outage_hours" in Results.columns:
-            Axes.plot(Time_hours, Results["Current_outage_hours"], label="Current continuous outage")
+            Axes.plot(Time_hours, Plot_results["Current_outage_hours"], label="Current continuous outage")
         Axes.set(title="Outage duration over deployment", xlabel="Time (hours)", ylabel="Outage duration (hours)")
         Axes.grid(True, alpha=0.3)
         Axes.legend()
@@ -814,11 +897,11 @@ def generate_plots(
     # 24. SOC during unmet-load periods
     # ------------------------------------------------------------
     if "Unmet_load" in Results.columns:
-        Outage_mask = Results["Unmet_load"] > 1e-9
+        Outage_mask = Plot_results["Unmet_load"] > 1e-9
         Figure, Axes = plt.subplots(figsize=(14, 5))
-        Axes.plot(Time_hours, Results["Battery_SOC"] * 100, label="SOC", linewidth=1)
+        Axes.plot(Time_hours, Plot_results["Battery_SOC"] * 100, label="SOC", linewidth=1)
         if Outage_mask.any():
-            Axes.scatter(Time_hours[Outage_mask], Results.loc[Outage_mask, "Battery_SOC"] * 100,
+            Axes.scatter(Time_hours[Outage_mask], Plot_results.loc[Outage_mask, "Battery_SOC"] * 100,
                          label="SOC during outage", s=8)
         Axes.set(title="Battery SOC and outage periods", xlabel="Time (hours)", ylabel="SOC (%)")
         Axes.grid(True, alpha=0.3)
@@ -830,14 +913,14 @@ def generate_plots(
     # ------------------------------------------------------------
     if "Number_of_modules" in Results.columns:
         Figure, Axes = plt.subplots(figsize=(14, 5))
-        Axes.step(Time_hours, Results["Number_of_modules"], where="post", label="Installed modules")
+        Axes.step(Time_hours, Plot_results["Number_of_modules"], where="post", label="Installed modules")
         if "Recommended_additional_modules" in Results.columns:
-            Axes.plot(Time_hours, Results["Recommended_additional_modules"],
+            Axes.plot(Time_hours, Plot_results["Recommended_additional_modules"],
                       label="Additional modules recommended", linestyle="--")
         if "Battery_expansion_event" in Results.columns:
-            Event_mask = Results["Battery_expansion_event"] == 1
+            Event_mask = Plot_results["Battery_expansion_event"] == 1
             if Event_mask.any():
-                Axes.scatter(Time_hours[Event_mask], Results.loc[Event_mask, "Number_of_modules"],
+                Axes.scatter(Time_hours[Event_mask], Plot_results.loc[Event_mask, "Number_of_modules"],
                              label="Actual expansion event", marker="o")
         Axes.set(title="Installed battery modules and sizing recommendations", xlabel="Time (hours)", ylabel="Number of modules")
         Axes.grid(True, alpha=0.3)
@@ -851,14 +934,15 @@ def generate_plots(
         Figure, Axes = plt.subplots(figsize=(14, 5))
         Axes.plot(
             Time_hours,
-            Results["Solar_power_kW"],
-            label="Solar power",
-            linewidth=1,
+            Plot_results["Solar_power_kW"],
+            label="Solar power (hourly average)",
+            color="#E69F00",
+            linewidth=1.8,
         )
         Axes.set(
             title="Solar Power",
             xlabel="Time (hours)",
-            ylabel="Power (kW)",
+            ylabel="Hourly average power (kW)",
         )
         Axes.grid(True, alpha=0.3)
         Axes.legend()
@@ -875,14 +959,15 @@ def generate_plots(
         Figure, Axes = plt.subplots(figsize=(14, 5))
         Axes.plot(
             Time_hours,
-            Results["Wind_power_kW"],
-            label="Wind power",
-            linewidth=1,
+            Plot_results["Wind_power_kW"],
+            label="Wind power (hourly average)",
+            color="#0072B2",
+            linewidth=1.8,
         )
         Axes.set(
             title="Wind Power",
             xlabel="Time (hours)",
-            ylabel="Power (kW)",
+            ylabel="Hourly average power (kW)",
         )
         Axes.grid(True, alpha=0.3)
         Axes.legend()
@@ -894,22 +979,54 @@ def generate_plots(
 
     # ------------------------------------------------------------
     # 28. Combined wind and solar generation power
+    #     Hourly averaged stacked bar chart
     # ------------------------------------------------------------
-    if "Wind_Solar_power_kW" in Results.columns:
+    if (
+        "Wind_power_kW" in Results.columns
+        and "Solar_power_kW" in Results.columns
+    ):
+        Generation_data = Results[
+            ["Time", "Wind_power_kW", "Solar_power_kW"]
+        ].copy()
+
+        Generation_data["Hour"] = (
+            Generation_data["Time"] // 3600
+        )
+
+        Hourly_generation = (
+            Generation_data
+            .groupby("Hour")[["Wind_power_kW", "Solar_power_kW"]]
+            .mean()
+        )
+
         Figure, Axes = plt.subplots(figsize=(14, 5))
-        Axes.plot(
-            Time_hours,
-            Results["Wind_Solar_power_kW"],
-            label="Wind + solar power",
-            linewidth=1,
+
+        Axes.bar(
+            Hourly_generation.index,
+            Hourly_generation["Wind_power_kW"],
+            label="Wind power",
+            color="#0072B2",
+            width=0.9,
         )
+
+        Axes.bar(
+            Hourly_generation.index,
+            Hourly_generation["Solar_power_kW"],
+            bottom=Hourly_generation["Wind_power_kW"],
+            label="Solar power",
+            color="#E69F00",
+            width=0.9,
+        )
+
         Axes.set(
-            title="Wind_Solar Power",
+            title="Combined Wind and Solar Power Generation",
             xlabel="Time (hours)",
-            ylabel="Power (kW)",
+            ylabel="Average power (kW)",
         )
-        Axes.grid(True, alpha=0.3)
+
+        Axes.grid(True, axis="y", alpha=0.3)
         Axes.legend()
+
         _save_plot(
             Figure,
             Plot_prefix + "28_wind_solar_power.png",

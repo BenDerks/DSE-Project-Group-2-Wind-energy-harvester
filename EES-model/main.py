@@ -1,4 +1,3 @@
-import math
 import pandas as pd
 from pathlib import Path
 
@@ -16,9 +15,7 @@ from models.thermal import (
 )
 
 from analysis.battery_sizing import (
-    calculate_initial_sizing,
     calculate_available_autonomy,
-    check_dynamic_sizing,
     calculate_time_series_sizing
 )
 from analysis.plot_results import generate_plots
@@ -26,16 +23,24 @@ from analysis.power_balance_validation import validate_power_balance
 
 
 def calculate_thermal_configuration(Config, Battery_config, Number_of_modules):
-    """Select cooling assumptions and calculate system-level conductance."""
+    """Calculate system-level heat transfer properties from module count.
+
+    The model assumes that every module retains the same effective heat-transfer
+    area. Therefore, total area and thermal conductance scale linearly with the
+    number of modules. The heat-transfer coefficient itself remains constant.
+    """
 
     Thermal_config = Config["thermal"]
     Cooling_medium = Thermal_config["cooling_medium"].lower()
+
+    if Number_of_modules < 1:
+        raise ValueError("Number_of_modules must be at least 1.")
 
     if Cooling_medium == "air":
         Heat_transfer_coefficient = (
             Thermal_config["heat_transfer_coefficient_air"]
         )
-        Effective_heat_transfer_area = (
+        Effective_heat_transfer_area_per_module = (
             Battery_config["effective_heat_transfer_area_air"]
         )
 
@@ -43,7 +48,7 @@ def calculate_thermal_configuration(Config, Battery_config, Number_of_modules):
         Heat_transfer_coefficient = (
             Thermal_config["heat_transfer_coefficient_water"]
         )
-        Effective_heat_transfer_area = (
+        Effective_heat_transfer_area_per_module = (
             Battery_config["effective_heat_transfer_area_water"]
         )
 
@@ -53,24 +58,30 @@ def calculate_thermal_configuration(Config, Battery_config, Number_of_modules):
             "Choose 'air' or 'water'."
         )
 
-    Thermal_conductance_per_module = (
-        Heat_transfer_coefficient *
-        Effective_heat_transfer_area
+    if Heat_transfer_coefficient <= 0:
+        raise ValueError("Heat transfer coefficient must be positive.")
+    if Effective_heat_transfer_area_per_module <= 0:
+        raise ValueError("Effective heat-transfer area per module must be positive.")
+
+    Total_heat_transfer_area = (
+        Effective_heat_transfer_area_per_module * Number_of_modules
     )
 
+    Thermal_conductance_per_module = (
+        Heat_transfer_coefficient * Effective_heat_transfer_area_per_module
+    )
     Thermal_conductance = (
-        Thermal_conductance_per_module * Number_of_modules
+        Heat_transfer_coefficient * Total_heat_transfer_area
     )
 
     return {
         "Cooling_medium": Cooling_medium,
         "Heat_transfer_coefficient": Heat_transfer_coefficient,
         "Effective_heat_transfer_area_per_module": (
-            Effective_heat_transfer_area
+            Effective_heat_transfer_area_per_module
         ),
-        "Thermal_conductance_per_module": (
-            Thermal_conductance_per_module
-        ),
+        "Total_heat_transfer_area": Total_heat_transfer_area,
+        "Thermal_conductance_per_module": Thermal_conductance_per_module,
         "Thermal_conductance": Thermal_conductance
     }
 
@@ -86,27 +97,15 @@ def run_simulation(Config, Data_iterator, Battery_config, Technology):
     # --------------------------------------------------
 
     Load_power = Config["load"]["power"]
-    Autonomy_requirement = Config["requirements"]["autonomy_hours"]
-    Trigger_autonomy_fraction = Config["requirements"].get(
-        "trigger_autonomy_fraction", 1.0
-    )
-
     Initial_SOH = 1.0
 
-    Sizing_results = calculate_initial_sizing(
-        Load_power=Load_power,
-        Autonomy_requirement=Autonomy_requirement,
-        Battery_config=Battery_config,
-        SOH=Initial_SOH
-    )
-
-    # Refine the autonomy-based size using the complete generation/load time series.
-    # A fresh iterator is created for every sizing trial. The Data_iterator passed
-    # to the actual simulation remains untouched.
+    # Select the smallest whole-module battery system that satisfies the
+    # deployment-wide outage limits using the complete generation/load profile.
+    # Start at one module; autonomy is not used as a sizing requirement.
     Time_series_sizing_results = calculate_time_series_sizing(
         Data_iterator_factory=lambda: load_time_series(Config),
         Battery_config=Battery_config,
-        Initial_module_count=Sizing_results["Number_of_modules"],
+        Initial_module_count=1,
         Initial_SOC=Battery_config["initial_soc"],
         Time_step_hours=Simulation["time_step"] / 3600,
         Maximum_single_outage_hours_limit=Config["requirements"].get(
@@ -118,11 +117,11 @@ def run_simulation(Config, Data_iterator, Battery_config, Technology):
         Minimum_final_SOC=Battery_config["min_soc"]
     )
 
-    Required_capacity = Sizing_results["Required_capacity"]
     Number_of_modules = Time_series_sizing_results["Module_count"]
-    Module_capacity = Battery_config["module_capacity"]
     Installed_capacity = Time_series_sizing_results["Installed_capacity"]
 
+    # Available autonomy is retained as a descriptive output only. It does not
+    # determine the selected battery size or trigger dynamic expansion.
     Available_autonomy = calculate_available_autonomy(
         Installed_capacity,
         Load_power,
@@ -130,32 +129,28 @@ def run_simulation(Config, Data_iterator, Battery_config, Technology):
         Initial_SOH
     )
 
-    # Update the original sizing result with the time-series-selected system size.
-    Sizing_results.update({
+    Sizing_results = {
         "Number_of_modules": Number_of_modules,
         "Installed_capacity": Installed_capacity,
         "Available_autonomy": Available_autonomy,
         "Total_battery_mass": Time_series_sizing_results["Total_battery_mass"],
         "Total_battery_volume": Time_series_sizing_results["Total_battery_volume"],
         "Total_thermal_capacity": Time_series_sizing_results["Total_thermal_capacity"]
-    })
+    }
 
-    # Keep a local copy; the configuration for another simulation must not
-    # inherit capacity changes from this technology's dynamic sizing.
+    # Keep a local copy so one technology's configuration cannot affect another.
     Battery_config = Battery_config.copy()
     Battery_config["capacity"] = Installed_capacity
 
-    # System properties are calculated by battery_sizing.py.
     Total_battery_mass = Sizing_results["Total_battery_mass"]
     Total_battery_volume = Sizing_results["Total_battery_volume"]
     Total_thermal_capacity = Sizing_results["Total_thermal_capacity"]
 
     print("\nInitial Battery Sizing")
     print("----------------------------------------")
-    print(f"Required nominal capacity: {Required_capacity:.2f} kWh")
     print(f"Number of modules: {Number_of_modules}")
     print(f"Installed capacity: {Installed_capacity:.2f} kWh")
-    print(f"Available autonomy: {Available_autonomy:.2f} hours")
+    print(f"Available autonomy (reported only): {Available_autonomy:.2f} hours")
     print(f"Total battery mass: {Total_battery_mass:.2f} kg")
     print(f"Total battery volume: {Total_battery_volume:.2f} m3")
     print(f"Total thermal capacity: {Total_thermal_capacity:.2f} J/K")
@@ -163,11 +158,7 @@ def run_simulation(Config, Data_iterator, Battery_config, Technology):
     print("\nTime-series battery sizing")
     print("--------------------------")
     print(
-        f"Modules required by time series: "
-        f"{Time_series_sizing_results['Module_count']}"
-    )
-    print(
-        f"Additional modules beyond autonomy sizing: "
+        f"Additional modules beyond one-module starting point: "
         f"{Time_series_sizing_results['Additional_modules_required']}"
     )
     print(
@@ -204,6 +195,7 @@ def run_simulation(Config, Data_iterator, Battery_config, Technology):
     )
 
     Thermal_conductance = Thermal_results["Thermal_conductance"]
+    Total_heat_transfer_area = Thermal_results["Total_heat_transfer_area"]
 
     print(f"\n{Technology} battery sizing")
     print("--------------------------")
@@ -212,17 +204,15 @@ def run_simulation(Config, Data_iterator, Battery_config, Technology):
     print(f"Total battery mass: {Total_battery_mass:.2f} kg")
     print(f"Total thermal capacity: {Total_thermal_capacity:.2f} J/K")
     print(f"Cooling medium: {Thermal_results['Cooling_medium']}")
+    print(f"Total heat transfer area: {Total_heat_transfer_area:.2f} m2")
     print(f"Thermal conductance: {Thermal_conductance:.2f} W/K")
-    print(f"Dynamic sizing trigger: {Trigger_autonomy_fraction:.0%} of required autonomy")
 
     Battery_energy = (
         Installed_capacity * Battery_config["initial_soc"]
     )
 
     Battery_throughput = 0.0
-    # Ageing throughput is kept separate from physical throughput. When new
-    # modules are added, it is scaled so the new modules inherit the current
-    # fleet SOH in this single-SOH model.
+    # Ageing throughput is tracked separately from physical throughput.
     Battery_ageing_throughput = 0.0
 
     Time_step_seconds = Simulation["time_step"]
@@ -459,106 +449,23 @@ def run_simulation(Config, Data_iterator, Battery_config, Technology):
             Battery_ageing_throughput += Throughput_increment
 
             # --------------------------------------------------
-            # Dynamic sizing and outage-driven sizing recommendation
+            # Outage tracking after the initial time-series sizing
             # --------------------------------------------------
+            # The selected module count remains fixed during deployment.
+            # Adding modules instantaneously during an outage would assume that
+            # new batteries arrive charged and connected, which is not modelled.
             Current_SOH = Degradation["Battery_SOH"]
-
-            Dynamic_sizing_results = check_dynamic_sizing(
-                Current_module_count=Number_of_modules,
-                Load_power=Load_power,
-                Autonomy_requirement=Autonomy_requirement,
-                Battery_config=Battery_config,
-                SOH=Current_SOH,
-                Trigger_autonomy_fraction=Trigger_autonomy_fraction
-            )
-
-            Additional_modules = Dynamic_sizing_results["Additional_modules"]
+            Recommended_additional_modules = 0
             Expansion_reason_for_timestep = ""
             Battery_expansion_event = 0
 
-            # Outage limits trigger a recommendation, not an instantaneous
-            # capacity increase. This avoids creating energy by assuming that
-            # newly installed modules arrive fully charged during an outage.
-            Required_capacity_for_autonomy = (
-                Load_power * Autonomy_requirement
-                / (
-                    (Battery_config["max_soc"] - Battery_config["min_soc"])
-                    * Current_SOH
-                    * Battery_config["discharge_efficiency"]
-                )
-            )
-            Recommended_module_count = math.ceil(
-                Required_capacity_for_autonomy / Module_capacity
-            )
-            Recommended_additional_modules = max(
-                0, Recommended_module_count - Number_of_modules
-            )
-
-            if Additional_modules > 0:
-                Previous_installed_capacity = Installed_capacity
-                Previous_module_count = Number_of_modules
-                Previous_SOC = Result["Battery_SOC"]
-
-                Number_of_modules = Dynamic_sizing_results["New_module_count"]
-                Installed_capacity = Dynamic_sizing_results["New_installed_capacity"]
-
-                # Explicit modelling assumption: new modules join at the
-                # existing fleet SOC and SOH; this is a sizing abstraction.
-                Additional_effective_capacity = (
-                    Additional_modules * Module_capacity * Current_SOH
-                )
-                Battery_energy += Additional_effective_capacity * Previous_SOC
-
-                Battery_ageing_throughput *= (
-                    Installed_capacity / Previous_installed_capacity
-                )
-                Battery_config["capacity"] = Installed_capacity
-
-                Total_battery_mass = Dynamic_sizing_results["Total_battery_mass"]
-                Total_battery_volume = Dynamic_sizing_results["Total_battery_volume"]
-                Total_thermal_capacity = Dynamic_sizing_results["Total_thermal_capacity"]
-                Available_autonomy = Dynamic_sizing_results["New_autonomy"]
-
-                Thermal_results = calculate_thermal_configuration(
-                    Config, Battery_config, Number_of_modules
-                )
-                Thermal_conductance = Thermal_results["Thermal_conductance"]
-
-                Performance_metrics["Total_modules_added"] += Additional_modules
-                Performance_metrics["Number_of_sizing_events"] += 1
-                Battery_expansion_event = 1
-                Expansion_reason_for_timestep = "SOH/autonomy sizing trigger"
-
-                Battery_expansion_events.append({
-                    "Time_seconds": Row.Time_seconds,
-                    "Time_days": Simulation_time_days,
-                    "Reason": Expansion_reason_for_timestep,
-                    "Previous_module_count": Previous_module_count,
-                    "New_module_count": Number_of_modules,
-                    "Modules_added": Additional_modules,
-                    "Previous_installed_capacity_kWh": Previous_installed_capacity,
-                    "New_installed_capacity_kWh": Installed_capacity,
-                    "SOH_at_expansion": Current_SOH,
-                    "SOC_at_expansion": Previous_SOC,
-                    "Cumulative_outage_hours": Cumulative_outage_hours,
-                    "Current_outage_hours": Current_outage_hours
-                })
-
-                print(
-                    f"\nDynamic battery expansion at day {Simulation_time_days:.2f}: "
-                    f"{Previous_module_count} -> {Number_of_modules} modules; "
-                    f"installed capacity = {Installed_capacity:.2f} kWh"
-                )
-            else:
-                Available_autonomy = Dynamic_sizing_results["Current_autonomy"]
-
             if Single_outage_limit_exceeded or Cumulative_outage_limit_exceeded:
                 Expansion_reason_for_timestep = (
-                    "Outage limit exceeded; additional modules recommended, "
-                    "not automatically installed"
+                    "Outage limit exceeded; initial time-series sizing "
+                    "did not prevent this event"
                 )
 
-            # Effective capacity after any expansion in this timestep.
+            # Effective capacity after degradation in this timestep.
             Effective_capacity = Installed_capacity * Current_SOH
 
             # Store the updated temperature for the next timestep.
@@ -610,6 +517,7 @@ def run_simulation(Config, Data_iterator, Battery_config, Technology):
                 "Battery_current": Battery_current,
                 "Heat_generation": Heat_generation,
                 "Heat_loss": Heat_loss,
+                "Total_heat_transfer_area": Total_heat_transfer_area,
                 "Thermal_conductance": Thermal_conductance,
                 "Battery_temperature": Battery_temperature,
                 "Average_battery_temperature": (
