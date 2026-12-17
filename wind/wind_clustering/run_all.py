@@ -15,9 +15,9 @@ import time
 # Ordered pipeline steps: (script_filename, description, required)
 PIPELINE_STEPS = [
     ("cluster_global_sites.py", "Download ERA5 monthly data, cluster 30,773 cells, extract medoids", True),
-    ("download_medoids.py", "Download 8,784-hour ERA5 solar series for the 6 medoids", False),
     ("plot_clusters.py", "Generate global cluster map (global_clusters_map_2024.png)", False),
     ("plot_cluster_space.py", "Generate 4-panel feature-space plot (cluster_feature_space_2024.png)", False),
+    ("plot_elbow.py", "Generate elbow plot (cluster_elbow_2024.png)", False)
 ]
 
 

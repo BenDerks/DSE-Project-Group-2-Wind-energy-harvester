@@ -25,12 +25,21 @@ OUT_MEDOIDS_CSV = os.path.join(SCRIPT_DIR, "cluster_medoids_2024.csv")
 ERA5_AREA = [55.5, -180.0, -55.5, 179.75]  # North, West, South, East
 K_CLUSTERS = 6
 
+
 CLUSTER_FEATURES = [
     "h200_mean_speed_m_s",
-    "h200_longest_below_h",
     "mean_ghi_w_m2",
-    "solar_seasonality",
+    "lon"
 ]
+FEATURE_WEIGHTS = np.array([1.0, 1.0, 0.5])
+
+
+# Direction of "worse" matching CLUSTER_FEATURES order:
+#   h200_mean_speed_m_s  -> lower is worse  (-1.0)
+#   mean_ghi_w_m2        -> lower is worse  (-1.0)
+#   lon                  -> higher is worse (+1.0)
+WORSE_SIGNS = np.array([-1.0, -0.5, 0.0])
+COVERAGE_PCT = 80  # 50 ≈ median/typical, 90 ≈ conservative (covers ~90% of cluster)
 
 
 # ---------------------------------------------------------------------------
@@ -106,22 +115,40 @@ def attach_solar(wind_df: pd.DataFrame, nc_files: list[str]) -> pd.DataFrame:
 
 
 def cluster_and_extract_medoids(
-    df: pd.DataFrame, features: list[str], k: int
+    df: pd.DataFrame,
+    features: list[str],
+    k: int,
+    coverage_pct: float = COVERAGE_PCT,
+    worse_signs: np.ndarray = WORSE_SIGNS,
+    weights: np.ndarray = FEATURE_WEIGHTS,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Standardize features, run k-means on all rows, and return medoids."""
-    X_scaled = StandardScaler().fit_transform(df[features])
-    kmeans = KMeans(n_clusters=k, random_state=40, n_init=50)
+    """Standardize features, run k-means, and pick the P{coverage_pct} worst site per cluster."""
+    clustered = df.dropna(subset=features).reset_index(drop=True).copy()
+    dropped = len(df) - len(clustered)
+    if dropped:
+        print(f"  Dropped {dropped:,} row(s) with NaN in clustering features.")
 
-    clustered = df.copy()
-    clustered["cluster"] = kmeans.fit_predict(X_scaled)
+    X_scaled = StandardScaler().fit_transform(clustered[features])
+    X_weighted = X_scaled * weights
+    kmeans = KMeans(n_clusters=k, random_state=40, n_init=50)
+    clustered["cluster"] = kmeans.fit_predict(X_weighted)
+    # Higher severity = harder site to design for (lower wind/GHI, longer lull, higher seasonality)
+    severity = X_scaled @ worse_signs
+    clustered["severity_score"] = severity
 
     medoid_rows = []
     for c in range(k):
-        idx = clustered.index[clustered["cluster"] == c]
-        dists = np.linalg.norm(X_scaled[idx] - kmeans.cluster_centers_[c], axis=1)
-        row = clustered.loc[idx[np.argmin(dists)]].copy()
-        row["cluster_size"] = len(idx)
-        row["cluster_share_pct"] = round(len(idx) / len(clustered) * 100, 1)
+        pos = np.where((clustered["cluster"] == c).to_numpy())[0]
+        c_sev = severity[pos]
+
+        # Pick the site closest to the target percentile (e.g., P90 hardest)
+        target_sev = np.percentile(c_sev, coverage_pct)
+        chosen_pos = pos[np.argmin(np.abs(c_sev - target_sev))]
+
+        row = clustered.iloc[chosen_pos].copy()
+        row["cluster_size"] = len(pos)
+        row["cluster_share_pct"] = round(len(pos) / len(clustered) * 100, 1)
+        row["coverage_pct"] = coverage_pct
         medoid_rows.append(row)
 
     medoids = pd.DataFrame(medoid_rows).sort_values("cluster").reset_index(drop=True)
@@ -139,7 +166,10 @@ def main() -> None:
     wind_df = pd.read_csv(WIND_CSV)
     full_df = attach_solar(wind_df, nc_files)
 
-    print(f"[4/4] Clustering {len(full_df):,} grid cells into K={K_CLUSTERS} clusters...")
+    print(
+        f"[4/4] Clustering {len(full_df):,} grid cells into K={K_CLUSTERS} clusters "
+        f"(selecting P{COVERAGE_PCT} conservative sites)..."
+    )
     clustered_df, medoids_df = cluster_and_extract_medoids(
         full_df, CLUSTER_FEATURES, K_CLUSTERS
     )
@@ -147,12 +177,13 @@ def main() -> None:
     clustered_df.to_csv(OUT_CLUSTERED_CSV, index=False)
     medoids_df.to_csv(OUT_MEDOIDS_CSV, index=False)
 
-    print(f"\nSaved {len(clustered_df):,} clustered rows -> {OUT_CLUSTERED_CSV}")
-    print(f"Saved {len(medoids_df)} medoid sites        -> {OUT_MEDOIDS_CSV}\n")
+    print(f"Saved {len(clustered_df):,} clustered rows -> {OUT_CLUSTERED_CSV}")
+    print(f"Saved {len(medoids_df)} P{COVERAGE_PCT} representative sites -> {OUT_MEDOIDS_CSV}")
 
     display_cols = [
         "cluster", "point_id", "country", "lat", "lon",
-        "cluster_size", "cluster_share_pct", *CLUSTER_FEATURES,
+        "cluster_size", "cluster_share_pct", "coverage_pct", "severity_score",
+        *CLUSTER_FEATURES,
     ]
     print(medoids_df[display_cols].to_string(index=False))
 

@@ -13,16 +13,16 @@ OUT_PNG = "cluster_feature_space_2024.png"
 
 FEATURES = [
     "h200_mean_speed_m_s",
-    "h200_longest_below_h",
     "mean_ghi_w_m2",
-    "solar_seasonality",
+    "lon"
+
 ]
 
 SHORT_LABELS = {
     "h200_mean_speed_m_s": "Wind Speed (m/s)",
-    "h200_longest_below_h": "Longest Lull (h)",
     "mean_ghi_w_m2": "Mean GHI (W/m²)",
-    "solar_seasonality": "Solar Seasonality",
+    "lon": "Longitude (°E)",
+
 }
 
 # Remove "max_month_temp_c" here as well

@@ -4,6 +4,11 @@ era5_monthly_extracted/
 
 # Large generated outputs (reproducible via run_all.py)
 global_clustered_2024.csv
+global_clusters_map_2024_2.png
+medoids_hourly_2024.csv
+download_medoids_arco.py
+download_medoids_openmeteo.py
+
 
 # Secrets & API credentials
 .cdsapirc
