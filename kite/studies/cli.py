@@ -16,12 +16,16 @@ from .figures_per_class import fig_power_curves, fig_wind_classes
 from .figures_studies import fig_size_vs_fmax, fig_size_vs_height, fig_size_vs_ld
 from .figures_summary import cases_best, fig_best_designs
 from .consistency import cases_selected, fig_output_consistency
+from .cost import fig_cost_vs_fmax, fig_lifecost_vs_fmax, fig_lifecost_vs_height
 
 
 FIGURES = {
     'size_vs_height': (cases_height, fig_size_vs_height),
+    'lifecost_vs_height': (cases_height, fig_lifecost_vs_height),
     'size_vs_ld': (cases_ld, fig_size_vs_ld),
     'size_vs_fmax': (cases_fmax, fig_size_vs_fmax),
+    'cost_vs_fmax': (cases_fmax, fig_cost_vs_fmax),
+    'lifecost_vs_fmax': (cases_fmax, fig_lifecost_vs_fmax),
     'power_curves': (cases_per_class, fig_power_curves),
     'wind_classes': (lambda: [], fig_wind_classes),
     'best_designs': (cases_best, fig_best_designs),

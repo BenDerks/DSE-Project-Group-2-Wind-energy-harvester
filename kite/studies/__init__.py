@@ -8,9 +8,12 @@ WHAT IT DOES
     plots how the kite changes.
 
 FIGURES (kite/outputs/results/)
-    1 size_vs_height       kite area against z_min and z_max, every class (z_max <= 300 m)
+    1 size_vs_height       kite area against z_min and stroke, every class (mean altitude <= 400 m)
+    1b lifecost_vs_height  lifetime kite + tether cost incl. replacements for the same windows (cost.py)
     2 size_vs_ld           kite area against the kite lift-to-drag ratio, one line per class
     3 size_vs_fmax         kite area against the maximum tether force, one line per class
+    3b cost_vs_fmax        LCoE against the maximum tether force (cost.py), + cost_vs_fmax.csv
+    3c lifecost_vs_fmax    lifetime kite + tether cost incl. replacements against F_max (cost.py)
     4 power_curves         power curve of the kite designed for each class
     5 wind_classes         number of data points (areas) per mean wind speed, per class
     6 best_designs         FINAL SUMMARY: smallest design per class, figure + best_designs.csv
@@ -56,16 +59,17 @@ matplotlib.use('Agg')                       # files only, no window
 
 from .settings import (KITE, RESULT_DIR, CACHE_FILE, BASE, FMAX_LIMIT, S_MAX,  # noqa: E402
                        USE_SITE_ELEVATION, SITE_ELEVATION, HEIGHT_ZMIN, HEIGHT_STROKES,
-                       HEIGHT_ZMAX_LIMIT, HEIGHT_CLASSES, LD_VALUES, LD_CLASSES, FMAX_VALUES,
+                       HEIGHT_ZMAX_LIMIT, HEIGHT_ZBAR_LIMIT, HEIGHT_CLASSES, LD_VALUES, LD_CLASSES, FMAX_VALUES,
                        FMAX_CLASSES, SELECTED, WORKERS,
                        C_KITE, C_TETHER, C_GREY, C_LINES)
 from .cases import (make_case, _key, load_cache, save_cache, N_CLASSES,  # noqa: E402
-                    cases_per_class, height_windows, cases_height, ld_case, cases_ld, cases_fmax)
+                    cases_per_class, height_windows, design_windows, cases_height, ld_case, cases_ld, cases_fmax)
 from .runner import run_case, run_cases                                              # noqa: E402
 from .figures_per_class import fig_power_curves, fig_wind_classes                    # noqa: E402
 from .figures_studies import (fig_size_vs_height, fig_size_vs_ld, fig_size_vs_fmax)  # noqa: E402
 from .selection import candidate_cases                                               # noqa: E402
 from .figures_summary import cases_best, best_designs, fig_best_designs              # noqa: E402
+from .cost import COST, case_cost, cost_table, fig_cost_vs_fmax, fig_lifecost_vs_fmax, fig_lifecost_vs_height                    # noqa: E402
 from .consistency import (cases_selected, power_from_curve, fine_wind_distribution,  # noqa: E402
                           consistency_metrics, fig_output_consistency)
 from .cli import FIGURES, main                                                       # noqa: E402

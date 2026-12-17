@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 
 from .. import wind as da
 from .settings import (BASE, FMAX_CLASSES, FMAX_LIMIT, FMAX_VALUES,
-                       HEIGHT_CLASSES, HEIGHT_STROKES, HEIGHT_ZMAX_LIMIT, HEIGHT_ZMIN, LD_CLASSES,
+                       HEIGHT_CLASSES, HEIGHT_STROKES, HEIGHT_ZBAR_LIMIT, HEIGHT_ZMIN, LD_CLASSES,
                        LD_VALUES)
 from .cases import N_CLASSES, _key, ld_case, make_case
 from .style import _style
@@ -47,7 +47,7 @@ def fig_size_vs_height(res, df=None):
     cols = ['#9ecae1', '#2b6cb0', '#08306b']
     for i, (ax, cls) in enumerate(zip(axs, HEIGHT_CLASSES)):
         for d, col in zip(HEIGHT_STROKES, cols):
-            zs = [a for a in HEIGHT_ZMIN if a + d <= HEIGHT_ZMAX_LIMIT]
+            zs = [a for a in HEIGHT_ZMIN if a + d / 2 <= HEIGHT_ZBAR_LIMIT]
             rows = [res[_key(make_case(cls, zmin=a, zmax=a + d))] for a in zs]
             S = [r['S'] if r['feasible'] else np.nan for r in rows]
             ax.plot(zs, S, 'o-', color=col, label=f'stroke {d} m (z_max = z_min + {d} m)')
@@ -91,7 +91,7 @@ def fig_size_vs_fmax(res, df=None):
     fig, ax = plt.subplots(figsize=(3.1, 2.9))
     _class_lines(ax, F, [(c, [res[_key(make_case(c, Fmax=f))] for f in FMAX_VALUES])
                          for c in FMAX_CLASSES])
-    ax.set_xticks(F)
+    ax.set_xticks(F[::2] if len(F) > 8 else F)
     ax.set_xlim(F.min() - 2, F.max() + 2)
     ax.tick_params(labelsize=7)
     _style(ax, None, 'maximum tether force [kN]', 'projected kite area [m²]')

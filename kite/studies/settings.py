@@ -40,10 +40,20 @@ SITE_ELEVATION = {}
 # so 300 m needs a 710 m tether. That is within the 600-800 m tether of the SkySails PN-14,
 # which specifies its performance at a flight altitude of 200 m (data sheet Venyo PN-14,
 # 2025); Kitepower's 350 m tether (kitepower website, Falcon) reaches about 150 m at 25 deg.
-# All heights stay inside the measured wind data (up to 400 m), so nothing is extrapolated.
-HEIGHT_ZMIN = [50, 75, 100, 125, 150]              # [m]
-HEIGHT_STROKES = [50, 100, 150]                    # [m] z_max - z_min
+# The wind data has heights 40-400 m (wind/config/world_2024.toml): 100 m is ERA5, 200-400 m
+# are extrapolated from ERA5 10 and 100 m with the hourly power-law shear.
+#
+# Design windows (best-design selection, selection.py): z_max at most HEIGHT_ZMAX_LIMIT.
+DESIGN_ZMIN = [50, 75, 100, 125, 150]              # [m]
+DESIGN_STROKES = [50, 100, 150]                    # [m] z_max - z_min
 HEIGHT_ZMAX_LIMIT = 300                            # [m]
+# Height study (size_vs_height figure): higher and longer windows, up to the top of the wind
+# data. The wind is read at the mean reel-out altitude z_bar = (z_min + z_max) / 2, so every
+# window keeps z_bar <= HEIGHT_ZBAR_LIMIT (z_max up to 550 m). At 25 deg elevation the
+# tether is 2.4 x z_max long (1300 m at 550 m).
+HEIGHT_ZMIN = [50, 100, 150, 200, 250, 300, 350]   # [m]
+HEIGHT_STROKES = [100, 150, 300]                   # [m] z_max - z_min
+HEIGHT_ZBAR_LIMIT = 400                            # [m] highest data height
 HEIGHT_CLASSES = list(range(1, 11))                # every wind class (C1-C10)
 
 # ---- Study 3: kite lift-to-drag ratio (C_L,o fixed at 0.9, C_D,k,o = C_L,o / (L/D)) ----
@@ -61,8 +71,9 @@ LD_CLASSES = list(range(1, 11))
 # ---- Study 4: maximum tether force -----------------------------------------------------
 # A design choice. For reference: Kitepower Falcon kite 3.5 t = 34 kN (Kitepower website).
 # The tether diameter follows from F_max and the allowable stress (Joshi et al. 2024).
-# 30-60 kN in steps of 5 kN; values above FMAX_LIMIT appear in the figure only.
-FMAX_VALUES = [30e3, 35e3, 40e3, 45e3, 50e3, 55e3, 60e3]   # [N]
+# 5-60 kN in steps of 5 kN; values above FMAX_LIMIT appear in the figure only. Low forces
+# need a kite above S_MAX in the weaker bins: those points are left out (not feasible).
+FMAX_VALUES = [F * 1e3 for F in range(5, 61, 5)]   # [N]
 FMAX_CLASSES = list(range(1, 11))
 
 # ---- Output consistency of the selected design (consistency.py) -----------------------

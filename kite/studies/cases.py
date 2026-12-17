@@ -11,7 +11,7 @@ from pathlib import Path
 from .. import model as km
 from .. import wind as da
 from .settings import (BASE, CACHE_FILE, FMAX_CLASSES, FMAX_LIMIT, FMAX_VALUES, HEIGHT_CLASSES, HEIGHT_STROKES,
-                       HEIGHT_ZMAX_LIMIT, HEIGHT_ZMIN, KITE, LD_CLASSES, LD_VALUES, S_MAX,
+                       HEIGHT_ZBAR_LIMIT, HEIGHT_ZMAX_LIMIT, HEIGHT_ZMIN, DESIGN_ZMIN, DESIGN_STROKES, KITE, LD_CLASSES, LD_VALUES, S_MAX,
                        SITE_ELEVATION, USE_SITE_ELEVATION)
 
 
@@ -91,8 +91,14 @@ def cases_per_class():
 
 
 def height_windows():
-    """All (z_min, z_max) pairs of the height study (z_max at most HEIGHT_ZMAX_LIMIT)."""
-    return [(a, a + d) for a in HEIGHT_ZMIN for d in HEIGHT_STROKES if a + d <= HEIGHT_ZMAX_LIMIT]
+    """All (z_min, z_max) pairs of the height study (mean altitude at most HEIGHT_ZBAR_LIMIT)."""
+    return [(a, a + d) for a in HEIGHT_ZMIN for d in HEIGHT_STROKES
+            if a + d / 2 <= HEIGHT_ZBAR_LIMIT]
+
+
+def design_windows():
+    """(z_min, z_max) pairs a design may use (z_max at most HEIGHT_ZMAX_LIMIT); selection.py."""
+    return [(a, a + d) for a in DESIGN_ZMIN for d in DESIGN_STROKES if a + d <= HEIGHT_ZMAX_LIMIT]
 
 
 def cases_height():
