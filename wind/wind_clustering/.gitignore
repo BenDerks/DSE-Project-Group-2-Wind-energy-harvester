@@ -1,0 +1,21 @@
+# Large / downloaded ERA5 data
+*.nc
+era5_monthly_extracted/
+
+# Large generated outputs (reproducible via run_all.py)
+global_clustered_2024.csv
+
+# Secrets & API credentials
+.cdsapirc
+.env
+.env.*
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
